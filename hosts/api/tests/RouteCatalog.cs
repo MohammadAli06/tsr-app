@@ -27,6 +27,7 @@ internal static class RouteCatalog
         "GET /api/v1/publications",
         "GET /api/v1/lectures/search",
         "GET /api/v1/search",
+        "POST /api/v1/events",
         "GET /api/v1/youtube",
         "GET /quiz/info",
     };
