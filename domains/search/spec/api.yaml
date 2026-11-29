@@ -236,6 +236,37 @@ paths:
           description: More than 60 requests in a minute from one client. {"success": false, "error": "Too many requests"} with Retry-After, X-RateLimit-Limit and X-RateLimit-Remaining 0.
         "500":
           description: The engine is not configured, failed, or answered with something unreadable; or any other failure. {"success": false, "error": {"code": "INTERNAL_ERROR", "message": "An unexpected error occurred"}, "meta": {...}}
+  /api/v1/events:
+    post:
+      operationId: v1Events
+      summary: Record one anonymous search-result click (the website's beacon)
+      description: |
+        Public, no sign-in. The body is read as text whatever its content type (the beacon posts text/plain) and must be JSON of exactly
+        {type: "search_click", surface: "articles"|"lectures", query (1 to 512 characters, not blank), slug (1 to 256), rank (whole number 0 to 1000)}.
+        The answers have no body. The write to the index tsr-analytics is in the background; its failure is never the caller's.
+        Slice: features/v1-events/V1Events.cs.
+      security: []
+      requestBody:
+        required: true
+        content:
+          text/plain: {schema: {type: string}}
+          application/json:
+            schema:
+              type: object
+              required: [type, surface, query, slug, rank]
+              properties:
+                type: {type: string, enum: [search_click]}
+                surface: {type: string, enum: [articles, lectures]}
+                query: {type: string}
+                slug: {type: string}
+                rank: {type: integer}
+      responses:
+        "204":
+          description: Accepted.
+        "400":
+          description: Malformed or invalid event, or a body over 16 KB. No body.
+        "429":
+          description: More than 120 requests in a minute from one client. No body; Retry-After.
 components:
   securitySchemes:
     memberToken:

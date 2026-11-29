@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Tsr.Search.Api.Domain;
 using Tsr.Search.Api.Features.Search;
+using Tsr.Search.Api.Features.V1Events;
 using Tsr.Search.Api.Features.V1LectureSearch;
 using Tsr.Search.Api.Features.V1Search;
 using Tsr.Shared.Api;
@@ -62,6 +63,8 @@ public static class SearchModule
             var http = new HttpClient { BaseAddress = settings.EmbeddingsUrl, Timeout = TimeSpan.FromSeconds(5) };
             return new EmbeddingClient(http, provider.GetRequiredService<ILoggerFactory>().CreateLogger("Tsr.Search.Api.Domain.EmbeddingClient"), EmbeddingClient.Timeout);
         });
+        // Search events and result clicks go to the index tsr-analytics in the background; a failure is never the caller's (SearchAnalytics).
+        services.AddSingleton(provider => new SearchAnalytics(provider.GetRequiredService<ILibraryIndex>(), provider.GetRequiredService<ILoggerFactory>().CreateLogger("Tsr.Search.Api.Domain.SearchAnalytics")));
         services.TryAddSingleton<MemberRateLimit>();
         services.AddScoped<IArticleFallback, ArticleFallback>();
         services.AddScoped<ISearchFacts, SearchFacts>();
@@ -97,6 +100,7 @@ public static class SearchModule
         routes.MapSearchRoute();
         routes.MapV1Search();
         routes.MapV1LectureSearch();
+        routes.MapV1Events();
         return routes;
     }
 }
