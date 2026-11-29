@@ -1,10 +1,10 @@
 {
     "name": "The Strong Rope",
-    "short_name": "the_strong_rope",
+    "short_name": "The Strong Rope",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
+    "background_color": "#FFFFFF",
+    "theme_color": "#2E7D6B",
     "description": "The Strong Rope app: Islamic duas, lectures & Ahlul Bayt (a.s.) content.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
