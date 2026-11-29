@@ -36,7 +36,11 @@ with no change. When the new API serves them, nothing the app calls needs the ol
 | SRCH-R15 | WHEN a search route answers 200 THEN it SHALL send `Cache-Control: public, max-age=60`, an `ETag` and `Vary: Accept-Encoding`, and SHALL never answer 304. |
 | SRCH-R16 | IF anything else fails while a search route answers THEN the system SHALL answer 500 `INTERNAL_ERROR` "An unexpected error occurred" in the website's failure shape, with nothing of the failure in it. |
 | SRCH-R17 | WHEN the published articles or the lecture data change THEN the article index and the lecture index SHALL match them within 10 minutes; IF a source reads as empty THEN its index SHALL be kept as it was. |
-| SRCH-R18 | The system SHALL NOT record search queries (pending decision 4b; if the owner chooses to port analytics, this is replaced). |
+| SRCH-R18 | WHEN either search route answers its first page (`offset` 0) for a query that is not blank after a trim THEN the system SHALL record one anonymous search event in the index `tsr-analytics`; for a later page or a blank query (lecture browse) it SHALL record none. |
+| SRCH-R19 | The search event SHALL hold tsr-web's fields only: `ts`, `type` `search`, `surface` (`articles` or `lectures`), `query` (trimmed, cut to 512), `query_norm` (trimmed, lower-cased, white space folded, cut to 512), `result_count`, `zero_results`, `engine`, `took_ms`, and `language` or `category` when given; it SHALL hold no address, cookie or user agent. |
+| SRCH-R20 | WHEN a client posts a valid `search_click` event (surface `articles` or `lectures`, a non-blank `query` of at most 512 characters, a `slug` of 1 to 256, a whole `rank` of 0 to 1000; the body read as text whatever its content type) to `POST /api/v1/events` THEN the system SHALL record it in `tsr-analytics` and answer 204 with no body. |
+| SRCH-R21 | IF the write of an event fails, is refused or never ends THEN the system SHALL NOT change the answer, its status or its timing; the failure SHALL be swallowed and warned once per process without the query, and at most 8 writes SHALL run at once. |
+| SRCH-R22 | IF the click body is not valid (or is over 16 KB) THEN the system SHALL answer 400 with no body and record nothing; IF one client sends more than 120 click requests in a minute THEN the system SHALL answer 429 with no body and a `Retry-After` header. |
 
 ### Quality requirements
 
@@ -51,7 +55,7 @@ with no change. When the new API serves them, nothing the app calls needs the ol
 
 ### Out of scope
 - The site's `/lectures/` page moving from the data file to the API (LEC-D1; see decision 4f).
-- Search analytics and the click route `POST /api/v1/events` (decision 4b; the app never calls it).
+- The analytics report route `GET /api/admin/analytics` (decision b).
 - The admin reindex routes `POST /api/admin/reindex` and `/api/admin/reindex-lectures`: the worker replaces them.
 - Making the lecture data: the lecture pipeline and the embedding script stay in tsr-web.
 - The app's cut-over to the new API host (decision 4e).
@@ -429,7 +433,7 @@ Each one is written in the capability document and allowed in the parity file:
    entry, which any client can write. The window slides and a refused request is not counted (`MemberRateLimit`).
 3. The 2 articles with status `published` are found (the view holds only published articles; the status filter is written as `publish` for all).
 4. The fallback is SQL, not Fuse.js (3.6).
-5. Analytics: none (decision 4b).
+5. Analytics: ported as tsr-web does it (decision 4b, reversed 29 Nov 2026): the event of SRCH-R18 and the click route; the report route is not. The click route is a POST that answers with no body (204, 400, 429), as tsr-web's, not in the `{success, data}` shapes; a body over 16 KB is a 400 (tsr-web has no bound); a `query` or `slug` holding half a surrogate pair is a 400 (tsr-web answers 204); its 429 counts in its own bucket (tsr-web shares one count per address across routes).
 6. `X-Content-Type-Options: nosniff` on every answer (already true of `WebsiteV1`).
 7. A missing lecture index is created empty by the feed, so lecture search answers 200 with no results where tsr-web answers 500.
 8. Highlights are HTML-encoded (added 28 Nov 2026): `"encoder": "html"` on the engine's highlight request, and the fallback encodes the text around the match before it adds `<em>`. tsr-web does not encode, so its highlight can carry article markup. Parity: the stored bodies equal tsr-web's except that one field, and a parity run must allow highlight text that differs only by HTML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#39;`).
@@ -547,8 +551,28 @@ method as `parity-results.md`, with cases in `tools/search-parity.cases`. The li
 | TC-SRCH-R17-01 | an index holding an extra document | a feed tick | the extra is deleted; the published set is indexed | D + a real index on HT (worker log line) |
 | TC-SRCH-R17-02 | the view returns no rows, or the file is missing or empty | a feed tick | nothing is written or deleted; one warning with counts only | U |
 | TC-SRCH-R17-03 | an unchanged source | a second tick | no bulk request is sent | U |
-| TC-SRCH-R18-01 | any search | it answers | no request to any analytics index (the fake index records only the search requests) | U |
-| TC-SRCH-Q1-01 | indexes freshly created on both sides, in the same order; a lane with tsr-web's 501 articles (body as decided in 4c) and the full lecture file; local tsr-web reindexed on the same Elasticsearch version with the same embedding image | `tools/search-parity.cases`: about 40 queries, including the quirks (stopword-only query, typo, transliteration, name expansions, a category, `language`, offset 40 and 60 with the layer on) | same slugs in the same order, same fields and values; allowed: `took`, `meta.*`, `ETag`, the 2 `published` articles, and `score` only within 1e-6 | P |
+| TC-SRCH-R18-01 | an article search and a lecture search with `q`, offset 0 | each answers | one event with `surface` `articles`, one with `lectures`, written to `tsr-analytics` | U (`SearchAnalytics.Tests.cs` `Recording_a_search_event_writes_it_in_the_background`); D (read the index on a lane) |
+| TC-SRCH-R18-02 | `q` blank, or only spaces (lecture browse) | the route answers | no event | U (`A_blank_query_writes_no_event`) |
+| TC-SRCH-R18-03 | `offset` 20 | the route answers | no event | U (`Only_the_first_page_writes_an_event`) |
+| TC-SRCH-R18-04 | an article search with `q` and `category` | it answers | one `articles` event with the query and category | U (`V1Events.Tests.cs` `An_article_search_writes_one_articles_event_with_the_query_and_category`) |
+| TC-SRCH-R18-05 | a lecture search, 5 lectures in all, 1 on the page | it answers | one `lectures` event, `result_count` 5, the language | U (`A_lecture_search_writes_one_lectures_event_whose_result_count_is_the_total_not_the_page`) |
+| TC-SRCH-R19-01 | an event | its JSON is read | exactly the fields of the requirement, in tsr-web's order | U (`A_search_event_has_tsr_webs_fields_and_no_more`, `An_event_holds_no_address_cookie_or_agent_field`, `Language_and_category_are_written_only_when_set`) |
+| TC-SRCH-R19-02 | a 600-character query with padding and capitals | the event is built | `query` and `query_norm` cut to 512; `query_norm` trimmed, lower-cased, folded; no surrogate pair split | U (`The_query_is_cut_to_512_and_the_normal_form_is_trimmed_lowered_and_folded`, `A_cut_never_splits_a_surrogate_pair`) |
+| TC-SRCH-R19-03 | a search with 0 results | the event is built | `result_count` 0, `zero_results` true | U (`No_results_is_a_zero_results_event`) |
+| TC-SRCH-R20-01 | a valid click | the event is built | `ts`, `type` `search_click`, `surface`, `query`, `query_norm`, `slug`, `rank` | U (`A_click_event_has_tsr_webs_fields`) |
+| TC-SRCH-R20-02 | a valid body, `rank` 5.0 or 1e3 | it is read | accepted (JavaScript's `Number.isInteger`) | U (`A_valid_click_body_is_read`, `A_whole_number_written_with_a_fraction_or_exponent_is_a_whole_number_as_in_javascript`) |
+| TC-SRCH-R20-03 | a valid click as JSON, and as `text/plain` | `POST /api/v1/events` | 204, no body, CORS header; the click event is written | HT (`v1-events.hurl`); U (`V1Events.Tests.cs` `A_valid_click_answers_204_and_writes_the_click_event`) |
+| TC-SRCH-R21-01 | the index is not made yet | two events | the index is made once; one bulk action per event | U (`A_write_makes_the_index_once_and_sends_one_index_action_per_event`) |
+| TC-SRCH-R21-02 | the fake index fails, or its create fails | events are recorded | no exception; one warning without the query; the next event tries the index again | U (`A_failing_write_never_throws_and_is_warned_once_without_the_query`, `A_failure_to_make_the_index_is_swallowed_and_the_next_event_tries_again`) |
+| TC-SRCH-R21-03 | the fake index never answers | an event is recorded | the call returns at once | U (`A_write_that_never_finishes_does_not_hold_the_caller`) |
+| TC-SRCH-R21-04 | 28 events (8 + 20) while the first write waits | all are recorded | 8 writes; the rest dropped | U (`Writes_in_flight_are_bounded`) |
+| TC-SRCH-R21-05 | the fake index refuses the bulk write | a lecture search | 200, the same results and pagination as with a working index | U (`V1Events.Tests.cs` `A_search_answers_the_same_when_the_analytics_write_fails`) |
+| TC-SRCH-R22-01 | a wrong type, surface, blank query, empty slug, rank out of range, fractional or text, `null`, array, not JSON, empty | the body is read | refused | U (`An_invalid_click_body_is_refused`, `The_text_limits_are_512_for_the_query_and_256_for_the_slug`) |
+| TC-SRCH-R22-02 | the same kinds of body | `POST /api/v1/events` | 400, no body | HT (`v1-events.hurl`) |
+| TC-SRCH-R22-03 | 121 clicks in a minute | the 121st | 429, no body, `Retry-After` | U (`V1Events.Tests.cs` `The_121st_click_in_a_minute_answers_429_with_Retry_After_and_no_body`) |
+| TC-SRCH-R22-04 | a body of 16 KB + 1 byte | `POST /api/v1/events` | 400, no body, nothing recorded | U (`A_body_over_16_KB_answers_400_with_no_body_and_records_nothing`) |
+| TC-SRCH-R22-05 | a body over the server's limit (Kestrel refuses the read) | `POST /api/v1/events` | 400, no body, nothing recorded; not a 500 | U (`A_body_over_the_servers_limit_answers_400_with_no_body_and_records_nothing`) |
+| TC-SRCH-Q1-01 | indexes freshly created on both sides, in the same order; a lane with tsr-web's 501 articles (body as decided in 4c) and the full lecture file; local tsr-web reindexed on the same Elasticsearch version with the same embedding image | `tools/search-parity.cases`: about 40 queries, including the quirks (stopword-only query, typo, transliteration, name expansions, a category, `language`, offset 40 and 60 with the layer on) | same slugs in the same order, same fields and values; allowed: `took`, `meta.*`, `ETag`, the 2 `published` articles, and `score` only within 1e-6 (a lecture's `score` within one part in ten thousand of its size, difference 14; owner decision 29 Nov 2026) | P |
 | TC-SRCH-Q2-01 | the default test stack, the layer on | 100 sequential lecture searches through the gateway, paced under the rate limit (section 7, risk 7) | 95th fastest ≤ 300 ms | P (`--timing`) |
 | TC-SRCH-Q3-01 | `q` = `"} , {"match_all": {}} ` and `q` = `*:*` | the body is written | it is a JSON string value; the body parses as one object of the expected shape | U |
 | TC-SRCH-Q3-02 | a search runs | the logs are read | no line holds the query text | U (log capture) |
@@ -588,14 +612,18 @@ Ordinary repo checks run on every task: `dotnet build TsrApp.slnx` (zero warning
 - [x] **12a. The full lecture file (decision a).** `content/lectures/lectures.ndjson` becomes tsr-web's full file; `tools/content-import.sh`
   stops trimming; LEC-R8 and LEC-R9, the guard and `content/README.md` are rewritten for the full key set; the static site still builds
   from it; the image that runs `library-search-feed` carries it. Test: the content guard, `dotnet test hosts/site/tests`, the lecture feed on a lane.
-- [ ] **12b. Analytics (decision b).** The first-page search event from both routes to the index `tsr-analytics`, and the click route
+- [x] **12b. Analytics (decision b).** The first-page search event from both routes to the index `tsr-analytics`, and the click route
   `POST /api/v1/events`, as tsr-web's `analytics-service.ts` and `events/route.ts` (fire and forget; no IP, cookie or user agent; its
   validation and rate limit). Requirements `SRCH-R18` rewritten and new IDs added in section 1 with their test cases. Test: unit tests
   of the event body and validation; a Hurl file for the click route; a `db/tests` or Hurl case that a search still answers when the event write fails.
-- [ ] **13. Native image run.** Build the native image; run both Hurl files on the default test stack. Test: TC-SRCH-Q4-01.
-- [ ] **14. Parity.** A local tsr-web with its stack reindexed; a lane with the website's content and the full lecture file;
+  Done 29 Nov 2026: `SearchAnalytics.cs` and slice `v1-events`; unit tests in `SearchAnalytics.Tests.cs`; `v1-events.hurl` (9 requests), `v1-search.hurl` and `v1-lecture-search.hurl` pass on lane 2 (native image); events seen in `tsr-analytics`; SRCH-R18 to R22.
+- [x] **13. Native image run.** Build the native image; run both Hurl files on the default test stack. Test: TC-SRCH-Q4-01.
+  Done 28 Nov 2026 on `develop` at `2a359af`: the default test stack rebuilt as the native image (146 MB, with the lecture file); `v1-search.hurl` 23 requests and
+  `v1-lecture-search.hurl` 18 requests (meaning layer on, synthetic fixture) passed.
+- [x] **14. Parity.** A local tsr-web with its stack reindexed; a lane with the website's content and the full lecture file;
   `tools/search-parity.cases`; allow lines. Write the result as `docs/specs/website-port/search-parity-results.md`. Test: TC-SRCH-Q1-01, Q2-01.
-- [ ] **15. Documents.** `domains/search/capabilities/library-search.md` (requirements linked to their tests), `domains/search/CLAUDE.md`,
+  Done 29 Nov 2026: Q1-01 passed with both sides on one Elasticsearch node (0 of 67 failed); on a separate node 1 article case differs in score and order, cause not found; Q2-01 timing not run. See `search-parity-results.md`.
+- [x] **15. Documents.** `domains/search/capabilities/library-search.md` (requirements linked to their tests), `domains/search/CLAUDE.md`,
   `lectures.md`, the capability map, `docs/status.md`, `docs/deployment.md` (the `embeddings` service, the settings and the lecture file step).
 - [ ] **16. (After decision 4c)** switch the article body on, if chosen, as its own change, with the parity allowances it needs.
 

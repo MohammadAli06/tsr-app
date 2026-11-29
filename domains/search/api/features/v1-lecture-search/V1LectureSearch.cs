@@ -15,7 +15,7 @@ namespace Tsr.Search.Api.Features.V1LectureSearch;
 //   - the meaning layer (domain/LectureSearch.cs) when TSR_LECTURES_SEMANTIC_WEIGHT is above 0 and TSR_EMBEDDINGS_URL is set; an embedding service that fails gives the keyword answer with searchEngine "elasticsearch".
 //   - pagination.total is data.total and hasMore is true exactly when offset plus the results on this page is below it. Cache-Control public, max-age=60, an ETag, Vary, and never a 304.
 //   - bounds the website does not have (deliberate, plan 3.10): offset plus limit at most 10000, q at most 200 characters and language at most 10 letters and hyphens, a 400 in the website's error shape before any outside call (the same as article search).
-//   - highlights are HTML-encoded (Elasticsearch `encoder: html`); tsr-web's are not. No search event is written here (the analytics port is a later task, plan 12b).
+//   - highlights are HTML-encoded (Elasticsearch `encoder: html`); tsr-web's are not. A first page of a non-blank q (offset 0; browse is skipped) writes one search event to the index tsr-analytics after the search, in the background (domain/SearchAnalytics.cs): surface lectures, result_count = total, the language; it never changes the answer.
 // Contract: spec/api.yaml. Behaviour: spec/tests/v1-lecture-search.hurl, db/tests/V1LectureSearchTests.cs.
 
 internal static class V1LectureSearchSlice
@@ -32,7 +32,7 @@ internal static class V1LectureSearchSlice
         return routes;
     }
 
-    private static async Task<IResult> HandleAsync(HttpContext context, MemberRateLimit limiter, ILibraryIndex index, IQueryEmbedder embedder, LectureSettings settings, CancellationToken ct)
+    private static async Task<IResult> HandleAsync(HttpContext context, MemberRateLimit limiter, ILibraryIndex index, IQueryEmbedder embedder, LectureSettings settings, SearchAnalytics analytics, CancellationToken ct)
     {
         if (SearchRateLimit.Refuse(limiter, context, SearchRateLimit.LectureBucket) is { } refusal)
         {
@@ -53,12 +53,14 @@ internal static class V1LectureSearchSlice
         var weight = settings.SemanticEnabled ? settings.SemanticWeight : 0;
         var outcome = await LectureSearch.RunAsync(index, embedder, weight, new LectureSearchRequest(q, string.IsNullOrEmpty(language) ? null : language, limit, offset), ct);
         var took = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        var total = (int)Math.Min(outcome.Total, int.MaxValue);
+        analytics.RecordSearch(new SearchEvent("lectures", q, offset, total, outcome.Engine, took, Language: language));
 
         return WebsiteV1.OkAlways(
             json => Write(json, outcome, took),
             MaxAgeSeconds,
             swr: 0,
-            new WebsiteV1.Pagination((int)Math.Min(outcome.Total, int.MaxValue), limit, offset, HasMore: (long)offset + outcome.Results.Count < outcome.Total));
+            new WebsiteV1.Pagination(total, limit, offset, HasMore: (long)offset + outcome.Results.Count < outcome.Total));
     }
 
     private static void Write(Utf8JsonWriter json, LectureSearchOutcome outcome, long took)

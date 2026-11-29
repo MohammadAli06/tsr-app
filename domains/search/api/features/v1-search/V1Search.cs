@@ -16,7 +16,7 @@ namespace Tsr.Search.Api.Features.V1Search;
 //   - pagination.total is the number of results on THIS page and hasMore is true exactly when that number equals limit.
 //   - Elasticsearch when configured and answering; otherwise the database fallback (domain/ArticleFallback.cs), searchEngine "fuse". Cache-Control public, max-age=60, an ETag, Vary, and never a 304.
 //   - deliberate difference: highlights are HTML-encoded (Elasticsearch `encoder: html`; the fallback encodes the text around the match before it adds <em>), so no markup of an article reaches an HTML reader. tsr-web does not encode.
-//   - no search event is written here (the analytics port is a later task, plan 12b); the one place that would write it is after the search, before the answer.
+//   - a first page (offset 0) writes one search event to the index tsr-analytics after the search, in the background (domain/SearchAnalytics.cs): surface articles, the engine, took and the category; it never changes the answer.
 // Contract: spec/api.yaml. Behaviour: spec/tests/v1-search.hurl, db/tests/V1SearchTests.cs.
 
 internal static class V1SearchSlice
@@ -33,7 +33,7 @@ internal static class V1SearchSlice
         return routes;
     }
 
-    private static async Task<IResult> HandleAsync(HttpContext context, MemberRateLimit limiter, ILibraryIndex index, IArticleFallback fallback, ILoggerFactory loggers, CancellationToken ct)
+    private static async Task<IResult> HandleAsync(HttpContext context, MemberRateLimit limiter, ILibraryIndex index, IArticleFallback fallback, SearchAnalytics analytics, ILoggerFactory loggers, CancellationToken ct)
     {
         if (SearchRateLimit.Refuse(limiter, context, SearchRateLimit.ArticleBucket) is { } refusal)
         {
@@ -60,6 +60,7 @@ internal static class V1SearchSlice
         var started = Stopwatch.GetTimestamp();
         var outcome = await ArticleSearch.RunAsync(index, fallback, request, loggers.CreateLogger("Tsr.Search.Api.Features.V1Search"), ct);
         var took = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        analytics.RecordSearch(new SearchEvent("articles", q, offset, outcome.Results.Count, outcome.Engine, took, Category: request.Category));
 
         return WebsiteV1.OkAlways(
             json => Write(json, outcome, q, took),

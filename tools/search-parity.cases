@@ -1,0 +1,84 @@
+# The parity cases of TC-SRCH-Q1-01 (issue 22, task 14): one path and query a line, fetched from the local tsr-web and from the new
+# API by `dotnet run tools/website-parity.cs -- <tsr-web> <new API> --search`. A line may end in "| expect <tsr-web status> <new status>".
+# Both sides hold the website's 501 articles and the 917 lectures of content/lectures. No case searches for a spoken number (the file
+# here has phone numbers masked, plan section 3.10 difference 14). Lines starting with # are skipped. Paced at 1.1 s a case.
+
+# Article search: plain words, one result and many
+/api/v1/search?q=patience
+/api/v1/search?q=prayer
+/api/v1/search?q=imamate
+/api/v1/search?q=ghadeer%20khumm
+/api/v1/search?q=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85
+/api/v1/search?q=zzzqxvwk
+
+# Article search: the quirks (stopwords only, typos, transliteration, name expansions)
+/api/v1/search?q=the
+/api/v1/search?q=the%20of%20and%20is
+/api/v1/search?q=patinece
+/api/v1/search?q=imamat
+/api/v1/search?q=ghadir
+/api/v1/search?q=7usain
+/api/v1/search?q=Fatimah
+/api/v1/search?q=karbla%20husayn
+/api/v1/search?q=ameerul%20momineen%20tears
+/api/v1/search?q=imam%20ali
+/api/v1/search?q=hazrat%20abbas
+/api/v1/search?q=bibi%20zainab
+/api/v1/search?q=*:*
+/api/v1/search?q=%22%7D%20%2C%20%7B%22match_all%22%3A%20%7B%7D%7D%20
+
+# Article search: category, limits and offsets
+/api/v1/search?q=imam&category=imamate
+/api/v1/search?q=prayer&category=beliefs
+/api/v1/search?q=imam&category=no-such-category
+/api/v1/search?q=imam&limit=1
+/api/v1/search?q=imam&limit=0
+/api/v1/search?q=imam&limit=1000
+/api/v1/search?q=imam&limit=abc&offset=xyz
+/api/v1/search?q=imam&limit=20&offset=20
+/api/v1/search?q=imam&limit=20&offset=40
+/api/v1/search?q=imam&limit=20&offset=60
+/api/v1/search?q=imam&offset=-7
+/api/v1/search?q=imam&offset=100000 | expect 200 400
+
+# Article search: refused (the 400s); the last line is the new side's own bound (plan section 3.10 difference 9), so it states its statuses.
+# The line with offset=100000 above is the same bound.
+/api/v1/search
+/api/v1/search?q=
+/api/v1/search?q=%20%20
+/api/v1/search?q=imam&limit=100&offset=9950 | expect 200 400
+
+# Lecture search: browse (no query), its pages and its language
+/api/v1/lectures/search
+/api/v1/lectures/search?q=%20
+/api/v1/lectures/search?limit=5&offset=10
+/api/v1/lectures/search?limit=100&offset=900
+/api/v1/lectures/search?language=ur
+/api/v1/lectures/search?language=en&limit=50
+/api/v1/lectures/search?language=xx
+
+# Lecture search: keyword and meaning layer
+/api/v1/lectures/search?q=patience
+/api/v1/lectures/search?q=sabr
+/api/v1/lectures/search?q=muharram&language=en
+/api/v1/lectures/search?q=karbala&language=hi
+/api/v1/lectures/search?q=prayer&limit=20&offset=0
+/api/v1/lectures/search?q=prayer&limit=20&offset=40
+/api/v1/lectures/search?q=prayer&limit=20&offset=60
+/api/v1/lectures/search?q=imam&limit=5&offset=40
+/api/v1/lectures/search?q=imam&limit=1
+/api/v1/lectures/search?q=imam&limit=0
+/api/v1/lectures/search?q=imam&limit=abc&offset=-3
+/api/v1/lectures/search?q=imam%20ali
+/api/v1/lectures/search?q=ameerul%20momineen
+/api/v1/lectures/search?q=ghadir
+/api/v1/lectures/search?q=7usain
+/api/v1/lectures/search?q=tawakul
+/api/v1/lectures/search?q=the
+/api/v1/lectures/search?q=the%20of%20and%20is
+/api/v1/lectures/search?q=zzzqxvwk
+/api/v1/lectures/search?q=%E0%A4%87%E0%A4%AE%E0%A4%BE%E0%A4%AE
+/api/v1/lectures/search?q=%D8%B5%D8%A8%D8%B1&language=ur
+/api/v1/lectures/search?q=how%20to%20be%20patient%20in%20hardship
+/api/v1/lectures/search?q=*:*
+/api/v1/lectures/search?q=%22%7D%20%2C%20%7B%22match_all%22%3A%20%7B%7D%7D%20

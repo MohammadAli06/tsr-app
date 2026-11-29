@@ -5,9 +5,14 @@
 //   dotnet run tools/website-parity.cs -- <tsr-web base URL> <new API base URL> --sweep    every published article, one by one
 //   dotnet run tools/website-parity.cs -- <tsr-web base URL> <new API base URL> --timing <path> [<path> ...]
 //                                                                                          100 reads of each path from the NEW side only
+//   dotnet run tools/website-parity.cs -- <tsr-web base URL> <new API base URL> --search   every line of search-parity.cases against
+//                                                                                          search-parity.allow, paced under both sides' rate limit
 //
 // Compared for each case: the status code, the Cache-Control header and the JSON body, value by value.
-// Never compared: meta.timestamp, meta.cache.expires and the ETag header (they change on every answer).
+// Never compared: meta.timestamp, meta.cache.expires, data.took (search) and the ETag header (they change on every answer).
+// In --search a number at a path ending in .score is equal within 1e-6, and a highlight (a path holding .highlight) that is
+// equal once HTML entities are decoded is reported at path + "(entities)" so that search-parity.allow can name it. A score within one
+// part in ten thousand of its size but not within 1e-6 is reported at path + "(last digits)", so that it shows apart from a real difference.
 // A case line may end in "| expect <tsr-web status> <new status>": it passes on exactly those two statuses and nothing
 // else of it is compared (the sides are known to answer differently). A 5xx from either side fails any case.
 // A case holding {TSR_PARITY_DRAFT_SLUG} takes a draft's slug from that environment variable (a draft's slug is never
@@ -85,7 +90,12 @@ internal static partial class Parity
     private const string Absent = "<absent>";
     private const string DraftSlugVariable = "TSR_PARITY_DRAFT_SLUG";
     private const string ArticlePath = "/api/v1/articles/";
-    private static readonly string[] Ignored = ["meta.timestamp", "meta.cache.expires"];
+    private const int SearchPaceMs = 1100;
+    private const double ScoreTolerance = 1e-6;
+
+    // The masked phone numbers of the lecture file move a lecture's BM25 score by about 1e-5 of its size (plan 3.10 item 14).
+    private const double LastDigitsTolerance = 1e-4;
+    private static readonly string[] Ignored = ["meta.timestamp", "meta.cache.expires", "data.took"];
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -103,7 +113,8 @@ internal static partial class Parity
         var mode = args.Length > 2 ? args[2] : "";
         return mode switch
         {
-            "" => await CasesAsync(sides),
+            "" => await CasesAsync(sides, "website-parity.cases", "website-parity.allow", 0),
+            "--search" => await CasesAsync(sides, "search-parity.cases", "search-parity.allow", SearchPaceMs),
             "--sweep" => await SweepAsync(sides),
             "--timing" when args.Length > 3 => await TimingAsync(sides, args[3..]),
             _ => throw new ParityException($"unknown or incomplete option '{mode}'"),
@@ -112,19 +123,22 @@ internal static partial class Parity
 
     // ---- the three runs ----
 
-    private static async Task<int> CasesAsync(Sides sides)
+    private static async Task<int> CasesAsync(Sides sides, string casesFile, string allowFile, int paceMs)
     {
-        var allow = ReadAllow();
+        var allow = ReadAllow(allowFile);
         var draftSlug = DraftSlug();
-        var lines = ReadLines("website-parity.cases");
+        var lines = ReadLines(casesFile);
         var cases = lines.Where(l => draftSlug is not null || !l.Contains(DraftPlaceholder, StringComparison.Ordinal)).Select(l => ParseCase(l, draftSlug)).ToList();
         var tally = new Tally();
         foreach (var @case in cases)
         {
+            // Each case sends one request to each side; both sides refuse more than 60 a minute to one route.
+            var pace = paceMs > 0 ? Task.Delay(paceMs) : Task.CompletedTask;
             var differences = await CompareAsync(sides, @case);
             var unallowed = Unallowed(differences, allow);
             tally.Add(@case, differences.Count, unallowed.Count);
             foreach (var d in unallowed) { Print(d); }
+            await pace;
         }
         PrintAllow(allow);
         var skipped = lines.Count - cases.Count;
@@ -134,7 +148,7 @@ internal static partial class Parity
 
     private static async Task<int> SweepAsync(Sides sides)
     {
-        var allow = ReadAllow();
+        var allow = ReadAllow("website-parity.allow");
         var slugs = await SlugsAsync(sides.Http, sides.Web);
         var newSlugs = await SlugsAsync(sides.Http, sides.New);
         Console.WriteLine($"published articles: tsr-web {slugs.Count}, new {newSlugs.Count}; only on tsr-web {slugs.Except(newSlugs).Count()}, only on new {newSlugs.Except(slugs).Count()}");
@@ -256,7 +270,7 @@ internal static partial class Parity
             case JsonValueKind.Object: WalkObject(at, path, a, b); break;
             case JsonValueKind.Array: WalkArray(at, path, a, b); break;
             case JsonValueKind.String: WalkString(at, path, a.GetString() ?? "", b.GetString() ?? ""); break;
-            case JsonValueKind.Number when !SameNumber(a, b): at.Add(path, a.GetRawText(), b.GetRawText()); break;
+            case JsonValueKind.Number when !SameNumber(path, a, b): at.Add(IsLastDigits(path, a, b) ? path + "(last digits)" : path, a.GetRawText(), b.GetRawText()); break;
             default: break;
         }
     }
@@ -321,7 +335,9 @@ internal static partial class Parity
     {
         if (path != "data.content")
         {
-            if (a != b) { at.Add(path, a, b); }
+            if (a == b) { return; }
+            var onlyEntities = path.Contains(".highlight", StringComparison.Ordinal) && WebUtility.HtmlDecode(a) == WebUtility.HtmlDecode(b);
+            at.Add(onlyEntities ? path + "(entities)" : path, a, b);
             return;
         }
         string htmlA = Collapse(a), htmlB = Collapse(b);
@@ -332,8 +348,16 @@ internal static partial class Parity
         if (linksA != linksB) { at.Add(path + "(links)", linksA, linksB); }
     }
 
-    private static bool SameNumber(JsonElement a, JsonElement b) =>
-        a.GetRawText() == b.GetRawText() || (a.TryGetDecimal(out var x) && b.TryGetDecimal(out var y) && x == y);
+    private static bool SameNumber(string path, JsonElement a, JsonElement b)
+    {
+        if (a.GetRawText() == b.GetRawText()) { return true; }
+        if (!a.TryGetDecimal(out var x) || !b.TryGetDecimal(out var y)) { return false; }
+        return x == y || (path.EndsWith(".score", StringComparison.Ordinal) && Math.Abs((double)(x - y)) <= ScoreTolerance);
+    }
+
+    // A score that differs by more than 1e-6 but by less than one part in ten thousand of its size.
+    private static bool IsLastDigits(string path, JsonElement a, JsonElement b) =>
+        path.EndsWith(".score", StringComparison.Ordinal) && a.TryGetDouble(out var x) && b.TryGetDouble(out var y) && Math.Abs(x - y) <= LastDigitsTolerance * Math.Max(Math.Abs(x), Math.Abs(y));
 
     private static string Collapse(string text) => WhiteSpace().Replace(text, " ").Trim();
 
@@ -391,15 +415,15 @@ internal static partial class Parity
         return new Case(parts[0], path, int.Parse(expect.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(expect.Groups[2].Value, CultureInfo.InvariantCulture));
     }
 
-    private static List<AllowLine> ReadAllow()
+    private static List<AllowLine> ReadAllow(string file)
     {
         var lines = new List<AllowLine>();
-        foreach (var line in ReadLines("website-parity.allow"))
+        foreach (var line in ReadLines(file))
         {
             var parts = line.Split('|', 3, StringSplitOptions.TrimEntries);
             if (parts.Length != 3 || parts.Any(p => p.Length == 0) || parts[1].Trim('*').Length == 0)
             {
-                throw new ParityException($"website-parity.allow: a line must be 'case | JSON path | reason', the path more than a *: {line}");
+                throw new ParityException($"{file}: a line must be 'case | JSON path | reason', the path more than a *: {line}");
             }
             lines.Add(new AllowLine(Glob(parts[0]), Glob(parts[1]), line));
         }

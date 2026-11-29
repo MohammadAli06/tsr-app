@@ -1,0 +1,11 @@
+# The known differences between the local tsr-web and the new API on the two search routes, read by `tools/website-parity.cs --search`.
+# One a line: case | JSON path | reason (the plan's section 3.10 difference number in brackets). A * in the case or the path stands for any text;
+# a status difference can never be allowed. The ETag is never compared, nor are data.took, meta.timestamp and meta.cache.expires (tool header).
+# Do not add a line to make a failing case pass: an unexplained difference is a finding.
+
+# 8 and 10: highlights are HTML-encoded on the new side; the tool reports one that differs only by entities at path(entities)
+/api/v1/* | *(entities) | Highlight text equal once HTML entities are decoded: the new side encodes the text around the match, tsr-web does not [3.10 items 8, 10]
+
+# 14: the masked phone numbers change field lengths a little, so a lecture's score moves by about 1e-5 of its size (owner decision, 29 Nov 2026).
+# The tool reports a score within 1e-4 of its size at path(last digits); slugs and order are still compared exactly. Article search is not covered.
+/api/v1/lectures/search* | *score(last digits) | Lecture score within one part in ten thousand: the lecture file here has phone numbers masked, tsr-web's has not [3.10 item 14]

@@ -199,7 +199,7 @@ internal sealed class LectureSearchTests
     }
 
     [Test]
-    public async Task No_request_goes_anywhere_but_the_lecture_index_so_no_analytics_event_is_written()
+    public async Task The_search_itself_sends_nothing_to_the_analytics_index()
     {
         var index = new FakeIndex(true, _ => Answer(3, "a", "b", "c"));
 

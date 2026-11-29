@@ -91,7 +91,7 @@ public sealed class V1FailureTests
             .Where(endpoint => endpoint.RoutePattern.RawText!.StartsWith("/api/v1/", StringComparison.Ordinal))
             .ToList();
 
-        Assert.That(endpoints, Has.Count.EqualTo(8));
+        Assert.That(endpoints, Has.Count.EqualTo(9));
         Assert.That(
             endpoints.Where(endpoint => endpoint.Metadata.GetMetadata<WebsiteV1.FailureShape>() is null).Select(endpoint => endpoint.RoutePattern.RawText),
             Is.Empty,
