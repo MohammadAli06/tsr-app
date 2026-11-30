@@ -3,7 +3,7 @@
 | Term | Meaning | In code |
 |---|---|---|
 | **Action** | `resource:action`, with no scope, e.g. `classes:read`. What a handler asks about. | `string action` |
-| **Permission** | A full name `resource:action:scope`, e.g. `classes:read:gender`. 102 in the catalog. | `access.permissions` |
+| **Permission** | A full name `resource:action:scope`, e.g. `classes:read:gender`. 103 in the catalog. | `access.permissions` |
 | **Scope** | How far a permission reaches: `all`, `gender`, `assigned`, `own`, `taught`, `enrolled`, `self`. | the last part of the name |
 | **Target** | What a check is about: nothing, a class, a gender, or a teacher's gender. | `AccessTarget` |
 | **Reach** | What a list may show: all, one gender, and/or a set of class ids. | `Reach` |
