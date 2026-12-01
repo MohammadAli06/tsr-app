@@ -46,14 +46,14 @@ public sealed class AccessTests
     // --- schema and catalog ---
 
     [Test]
-    public async Task The_catalog_is_PHPs_102_permissions_and_7_roles()
+    public async Task The_catalog_is_PHPs_102_permissions_plus_the_search_report_and_7_roles()
     {
-        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(102));
+        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(103));
         Assert.That(await CountAsync("access.roles"), Is.EqualTo(7));
         Assert.That(await CountAsync("access.permissions where name = 'quiz:reset:all'"), Is.EqualTo(1));
     }
 
-    [TestCase(1, 38)]
+    [TestCase(1, 39)]
     [TestCase(3, 18)]
     [TestCase(4, 18)]
     [TestCase(5, 13)]
@@ -95,6 +95,29 @@ public sealed class AccessTests
 
         Assert.That(access.Permissions, Does.Contain("feedback:review:all").And.Contain("classes:read:all").And.Contain("profile:read:self"));
         Assert.That(access.Permissions, Does.Not.Contain("quiz:admin:all"));
+    }
+
+    [Test]
+    public async Task A_named_grant_gives_the_search_report()
+    {
+        var member = new Caller(await UserIdAsync(900101), 900101);
+        Assert.That(await CanReadSearchReportAsync(member), Is.False);
+
+        await TestDatabase.ExecuteAsync("insert into access.user_permissions (user_id, permission, revoked_at) select id, 'search-report:read:all', null from identity.users where token = 900101;");
+
+        Assert.That(await CanReadSearchReportAsync(member), Is.True);
+    }
+
+    [Test]
+    public async Task The_search_report_is_read_by_a_super_admin_and_not_by_a_gents_admin()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var permissions = scope.ServiceProvider.GetRequiredService<Permissions>();
+        var admin = new Caller(await UserIdAsync(900102), 900102);
+        var gents = new Caller(await UserIdAsync(900103), 900103);
+
+        Assert.That(await permissions.CanAsync(admin, "search-report:read", AccessTarget.None, CancellationToken.None), Is.True);
+        Assert.That(await permissions.CanAsync(gents, "search-report:read", AccessTarget.None, CancellationToken.None), Is.False);
     }
 
     [Test]
@@ -361,6 +384,13 @@ public sealed class AccessTests
     }
 
     private static string[] Expect(params string[] items) => items;
+
+    private async Task<bool> CanReadSearchReportAsync(Caller caller)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var permissions = scope.ServiceProvider.GetRequiredService<Permissions>();
+        return await permissions.CanAsync(caller, "search-report:read", AccessTarget.None, CancellationToken.None);
+    }
 
     private async Task<UserAccess> ForUserAsync(int token)
     {

@@ -106,7 +106,7 @@ internal sealed partial class SearchAnalytics(ILibraryIndex index, ILogger logge
     private static readonly TimeSpan WriteTimeout = TimeSpan.FromSeconds(10);
 
     // Explicit mapping, tsr-web's: query_norm and slug must be keyword (aggregatable); dynamic mapping would make them text.
-    private const string Mapping =
+    internal const string Mapping =
         """
         {"mappings":{"properties":{"ts":{"type":"date"},"type":{"type":"keyword"},"surface":{"type":"keyword"},"query":{"type":"text"},"query_norm":{"type":"keyword","ignore_above":512},"result_count":{"type":"integer"},"zero_results":{"type":"boolean"},"engine":{"type":"keyword"},"took_ms":{"type":"integer"},"language":{"type":"keyword"},"category":{"type":"keyword"},"slug":{"type":"keyword"},"rank":{"type":"integer"}}}}
         """;

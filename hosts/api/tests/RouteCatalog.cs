@@ -30,6 +30,7 @@ internal static class RouteCatalog
         "POST /api/v1/events",
         "GET /api/v1/youtube",
         "GET /quiz/info",
+        "GET /search/report",
     };
 
     public static IReadOnlyList<CatalogRoute> Load()

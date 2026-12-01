@@ -1,0 +1,35 @@
+# GET /me/permissions for the super admin on the new API: the number of permissions and the end of the list, with search-report:read:all (the search
+# report, issue 159), which PHP does not have. The rest of the answer is asserted in me-permissions.hurl. Runs on the new API only
+# (tools/access-contract.sh dev|test). Variables as me-permissions.hurl.
+POST {{emulator_url}}/projects/{{project_id}}/accounts
+Authorization: Bearer owner
+Content-Type: application/json
+{"email": "{{superadmin_email}}", "password": "{{emulator_password}}", "emailVerified": true}
+HTTP *
+
+POST {{emulator_url}}/accounts:signInWithPassword?key=local
+Content-Type: application/json
+{"email": "{{superadmin_email}}", "password": "{{emulator_password}}", "returnSecureToken": true}
+HTTP 200
+[Captures]
+superadmin_token: jsonpath "$.idToken"
+
+GET {{base_url}}/me/permissions
+Authorization: Bearer {{superadmin_token}}
+HTTP 200
+[Asserts]
+jsonpath "$.permissions" count == 60
+jsonpath "$.permissions[46]" == "search-report:read:all"
+jsonpath "$.permissions[47]" == "sessions:create:all"
+jsonpath "$.permissions[48]" == "sessions:read:enrolled"
+jsonpath "$.permissions[49]" == "sessions:update:all"
+jsonpath "$.permissions[50]" == "spot-quizzes:manage:all"
+jsonpath "$.permissions[51]" == "standard-mcqs:update:all"
+jsonpath "$.permissions[52]" == "students:enrol:all"
+jsonpath "$.permissions[53]" == "students:transfer:all"
+jsonpath "$.permissions[54]" == "summary-report:read:all"
+jsonpath "$.permissions[55]" == "syllabus:read:all"
+jsonpath "$.permissions[56]" == "syllabus:update:all"
+jsonpath "$.permissions[57]" == "teachers:lookup:all"
+jsonpath "$.permissions[58]" == "teachers:read:all"
+jsonpath "$.permissions[59]" == "whatsapp:manage:all"

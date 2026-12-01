@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Tsr.Search.Api.Domain;
 using Tsr.Search.Api.Features.Search;
+using Tsr.Search.Api.Features.SearchReport;
 using Tsr.Search.Api.Features.V1Events;
 using Tsr.Search.Api.Features.V1LectureSearch;
 using Tsr.Search.Api.Features.V1Search;
@@ -98,6 +99,7 @@ public static class SearchModule
     public static IEndpointRouteBuilder MapSearch(this IEndpointRouteBuilder routes)
     {
         routes.MapSearchRoute();
+        routes.MapSearchReport();
         routes.MapV1Search();
         routes.MapV1LectureSearch();
         routes.MapV1Events();

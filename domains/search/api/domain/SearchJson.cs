@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Tsr.Search.Api.Features.Search;
+using Tsr.Search.Api.Features.SearchReport;
 
 namespace Tsr.Search.Api.Domain;
 
@@ -11,6 +12,7 @@ namespace Tsr.Search.Api.Domain;
 /// </summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(SearchSlice.Body))]
+[JsonSerializable(typeof(SearchReportSlice.Body), TypeInfoPropertyName = "SearchReportBody")]
 [JsonSerializable(typeof(ElasticSearchIndex.IndexedDocument))]
 internal sealed partial class SearchJson : JsonSerializerContext
 {
