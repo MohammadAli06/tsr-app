@@ -3,7 +3,7 @@ info:
   title: TSR search
   version: 0.1.0
   description: |
-    The search domain's one action. Forward compatible: a store-live app keeps calling it, so add fields freely but never remove or
+    The search domain's actions. Forward compatible: a store-live app keeps calling it, so add fields freely but never remove or
     change one without the release process. Every error body is {"detail": "..."}, with one named exception: the two public paths under /api/v1/
     (article search and lecture search) keep the website's answer shape, {success, data, meta, pagination}, and its failure shape,
     {"success": false, "error": {"code", "message"}, "meta"} (root CLAUDE.md rule 7), because supported app builds read it.
@@ -58,6 +58,73 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
         "422":
+          $ref: "#/components/responses/Problem"
+  /search/report:
+    get:
+      operationId: searchReport
+      summary: What people searched for in the Library over a period
+      description: |
+        Not in PHP. A first sign-in creates the member's row. Guards in order: sign-in (401), permission searchreport:read (403; held by
+        the super admin, or by a named grant), then the period (422), then the read. The period is whole days counted in UTC, both end
+        days included, at most 90 days. The 422 reasons, the first that applies: "The first day is missing or is not a date",
+        "The last day is missing or is not a date", "The last day is before the first day", "The period is longer than 90 days".
+        Each list holds at most 50 rows, ordered by count (highest first), then query, then articles before lectures. Only first-page
+        searches are recorded, and a result click is never counted. `left_out` is the number of recorded searches in the period that
+        could not be counted (no time, no query, an unknown surface or no result count). A period with no search answers two empty lists.
+        When the index cannot be read, or answers only in part, the answer is 503 "The search report is unavailable".
+        Slice: features/search-report/SearchReport.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: The first day, yyyy-MM-dd (UTC).
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          required: true
+          description: The last day, yyyy-MM-dd (UTC), included.
+          schema: {type: string, format: date}
+      responses:
+        "200":
+          description: The queries that found nothing and the most searched queries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [from, to, no_results, top, left_out]
+                properties:
+                  from: {type: string, format: date}
+                  to: {type: string, format: date}
+                  no_results:
+                    type: array
+                    items:
+                      type: object
+                      description: searches is the number of searches of this query that found nothing.
+                      required: [query, surface, searches]
+                      properties:
+                        query: {type: string}
+                        surface: {type: string, enum: [articles, lectures]}
+                        searches: {type: integer}
+                  top:
+                    type: array
+                    items:
+                      type: object
+                      required: [query, surface, searches, no_results]
+                      properties:
+                        query: {type: string}
+                        surface: {type: string, enum: [articles, lectures]}
+                        searches: {type: integer}
+                        no_results: {type: integer}
+                  left_out: {type: integer}
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "503":
           $ref: "#/components/responses/Problem"
   /api/v1/search:
     get:
