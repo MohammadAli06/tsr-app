@@ -11,7 +11,7 @@ namespace Tsr.Search.Api.Features.SearchReport;
 
 // Slice: GET /search/report?from=&to= -> what people searched for in the Library over a period (up to 90 days, UTC days): the queries that found nothing and the most searched, up to 50 each, and how many
 // searches could not be counted (issue 159, SRCH-R23 to R31). Contract: spec/api.yaml. New in this API, PHP has no such route.
-// Guards in domains rule 4's order: sign-in with member creation (401), searchreport:read (403), then the period (422), then the read; an index that cannot be read is 503.
+// Guards in domains rule 4's order: sign-in with member creation (401), search-report:read (403), then the period (422), then the read; an index that cannot be read is 503.
 // The two guards need `Permissions` (a database), so the rest is `ReportAsync`, which the unit tests call.
 
 internal static class SearchReportSlice
@@ -43,7 +43,7 @@ internal static class SearchReportSlice
             return Problem.Unauthenticated();
         }
 
-        if (!await permissions.CanAsync(caller, "searchreport:read", AccessTarget.None, ct))
+        if (!await permissions.CanAsync(caller, "search-report:read", AccessTarget.None, ct))
         {
             return Problem.Detail(StatusCodes.Status403Forbidden, "You do not have permission to do that");
         }
@@ -54,12 +54,12 @@ internal static class SearchReportSlice
     internal static async Task<IResult> ReportAsync(string? fromText, string? toText, ILibraryIndex index, CancellationToken ct)
     {
         var period = ParsePeriod(fromText, toText);
-        if (period.Error is not null)
+        if (!period.IsSuccess)
         {
-            return Problem.Detail(StatusCodes.Status422UnprocessableEntity, period.Error);
+            return Problem.Detail(StatusCodes.Status422UnprocessableEntity, period.Error!);
         }
 
-        var (from, to) = period.Days;
+        var (from, to) = period.Value;
         SearchReportData data;
         try
         {
@@ -80,29 +80,29 @@ internal static class SearchReportSlice
     }
 
     // The first cause in the order of SRCH-R29; the length counts both days.
-    private static (string? Error, (DateOnly From, DateOnly To) Days) ParsePeriod(string? fromText, string? toText)
+    private static Result<(DateOnly From, DateOnly To)> ParsePeriod(string? fromText, string? toText)
     {
         if (!TryDay(fromText, out var from))
         {
-            return ("The first day is missing or is not a date", default);
+            return Result.Fail<(DateOnly From, DateOnly To)>("The first day is missing or is not a date");
         }
 
         if (!TryDay(toText, out var to))
         {
-            return ("The last day is missing or is not a date", default);
+            return Result.Fail<(DateOnly From, DateOnly To)>("The last day is missing or is not a date");
         }
 
         if (to < from)
         {
-            return ("The last day is before the first day", default);
+            return Result.Fail<(DateOnly From, DateOnly To)>("The last day is before the first day");
         }
 
         if (to.DayNumber - from.DayNumber + 1 > MaxDays)
         {
-            return ($"The period is longer than {MaxDays} days", default);
+            return Result.Fail<(DateOnly From, DateOnly To)>($"The period is longer than {MaxDays} days");
         }
 
-        return (null, (from, to));
+        return Result.Ok((From: from, To: to));
     }
 
     private static bool TryDay(string? text, out DateOnly day) =>

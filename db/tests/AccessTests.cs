@@ -103,7 +103,7 @@ public sealed class AccessTests
         var member = new Caller(await UserIdAsync(900101), 900101);
         Assert.That(await CanReadSearchReportAsync(member), Is.False);
 
-        await TestDatabase.ExecuteAsync("insert into access.user_permissions (user_id, permission, revoked_at) select id, 'searchreport:read:all', null from identity.users where token = 900101;");
+        await TestDatabase.ExecuteAsync("insert into access.user_permissions (user_id, permission, revoked_at) select id, 'search-report:read:all', null from identity.users where token = 900101;");
 
         Assert.That(await CanReadSearchReportAsync(member), Is.True);
     }
@@ -116,8 +116,8 @@ public sealed class AccessTests
         var admin = new Caller(await UserIdAsync(900102), 900102);
         var gents = new Caller(await UserIdAsync(900103), 900103);
 
-        Assert.That(await permissions.CanAsync(admin, "searchreport:read", AccessTarget.None, CancellationToken.None), Is.True);
-        Assert.That(await permissions.CanAsync(gents, "searchreport:read", AccessTarget.None, CancellationToken.None), Is.False);
+        Assert.That(await permissions.CanAsync(admin, "search-report:read", AccessTarget.None, CancellationToken.None), Is.True);
+        Assert.That(await permissions.CanAsync(gents, "search-report:read", AccessTarget.None, CancellationToken.None), Is.False);
     }
 
     [Test]
@@ -389,7 +389,7 @@ public sealed class AccessTests
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var permissions = scope.ServiceProvider.GetRequiredService<Permissions>();
-        return await permissions.CanAsync(caller, "searchreport:read", AccessTarget.None, CancellationToken.None);
+        return await permissions.CanAsync(caller, "search-report:read", AccessTarget.None, CancellationToken.None);
     }
 
     private async Task<UserAccess> ForUserAsync(int token)

@@ -64,13 +64,14 @@ paths:
       operationId: searchReport
       summary: What people searched for in the Library over a period
       description: |
-        Not in PHP. A first sign-in creates the member's row. Guards in order: sign-in (401), permission searchreport:read (403; held by
+        Not in PHP. A first sign-in creates the member's row. Guards in order: sign-in (401), permission search-report:read (403; held by
         the super admin, or by a named grant), then the period (422), then the read. The period is whole days counted in UTC, both end
         days included, at most 90 days. The 422 reasons, the first that applies: "The first day is missing or is not a date",
         "The last day is missing or is not a date", "The last day is before the first day", "The period is longer than 90 days".
-        Each list holds at most 50 rows, ordered by count (highest first), then query, then articles before lectures. Only first-page
+        Each list holds at most 50 rows, ordered by count (highest first), then query (code point by code point), then articles before lectures. Only first-page
         searches are recorded, and a result click is never counted. `left_out` is the number of recorded searches in the period that
         could not be counted (no time, no query, an unknown surface or no result count). A period with no search answers two empty lists.
+        A day after today is allowed and holds no event. When `from` or `to` is given more than once, the last value is read.
         When the index cannot be read, or answers only in part, the answer is 503 "The search report is unavailable".
         Slice: features/search-report/SearchReport.cs.
       security:

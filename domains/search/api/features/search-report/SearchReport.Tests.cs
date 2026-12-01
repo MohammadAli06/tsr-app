@@ -131,6 +131,19 @@ internal sealed class SearchReportTests
         Assert.That(status, Is.EqualTo(200));
     }
 
+    // A day after today is allowed and holds no event, up to the last day a date can hold.
+    [Test]
+    public async Task A_period_far_in_the_future_answers_two_empty_lists()
+    {
+        var (status, body) = await RunAsync("9999-12-01", "9999-12-31", new FakeIndex(Answer()));
+
+        Assert.That(status, Is.EqualTo(200));
+        var root = JsonElement.Parse(body);
+        Assert.That(root.GetProperty("to").GetString(), Is.EqualTo("9999-12-31"));
+        Assert.That(root.GetProperty("no_results").GetArrayLength(), Is.Zero);
+        Assert.That(root.GetProperty("top").GetArrayLength(), Is.Zero);
+    }
+
     // TC-SRCH-R30-01
     [Test]
     public async Task An_unreadable_index_answers_503_and_no_list()
@@ -140,6 +153,7 @@ internal sealed class SearchReportTests
         Assert.That(status, Is.EqualTo(503));
         Assert.That(Detail(body), Is.EqualTo("The search report is unavailable"));
         Assert.That(JsonElement.Parse(body).TryGetProperty("top", out _), Is.False);
+        Assert.That(JsonElement.Parse(body).TryGetProperty("no_results", out _), Is.False);
     }
 
     // TC-SRCH-R31-01

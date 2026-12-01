@@ -11,6 +11,9 @@ internal sealed class SearchReportQueryTests
 
     private static readonly string[] TiedOrder = ["a/articles", "a/lectures", "b/articles"];
 
+    // U+FB50 is one UTF-16 unit (0xFB50); U+1F600 is two (0xD83D 0xDE00). By code point U+FB50 comes first; by UTF-16 unit it comes last.
+    private static readonly string[] CodePointOrder = ["\uFB50", "\U0001F600"];
+
     private static readonly string[] EnsureThenSearch = ["ensure:tsr-analytics", "search:tsr-analytics"];
 
     private static string Buckets(params Bucket[] buckets) =>
@@ -92,6 +95,60 @@ internal sealed class SearchReportQueryTests
 
         Assert.That(range.GetProperty("gte").GetString(), Is.EqualTo("2026-11-01T00:00:00Z"));
         Assert.That(range.GetProperty("lt").GetString(), Is.EqualTo("2026-12-01T00:00:00Z"));
+    }
+
+    // A date can hold no day after 31 December 9999, so that period has no end; a later day than today is allowed and holds no event.
+    [Test]
+    public void A_period_ending_on_the_last_day_a_date_can_hold_has_no_end()
+    {
+        using var body = JsonDocument.Parse(SearchReportQuery.Body(new DateOnly(9999, 12, 1), DateOnly.MaxValue));
+
+        var range = body.RootElement.GetProperty("aggregations").GetProperty("in_period").GetProperty("filter").GetProperty("range").GetProperty("ts");
+
+        Assert.That(range.GetRawText(), Is.EqualTo("{\"gte\":\"9999-12-01T00:00:00Z\"}"));
+    }
+
+    [Test]
+    public void Equal_rows_are_ordered_by_code_point_in_both_lists()
+    {
+        var report = SearchReportQuery.Read(Answer(
+            topArticles: [new Bucket("\U0001F600", 3, 3), new Bucket("\uFB50", 3, 3)],
+            noneArticles: [new Bucket("\U0001F600", 3), new Bucket("\uFB50", 3)]));
+
+        Assert.That(report.Top.Select(r => r.Query), Is.EqualTo(CodePointOrder));
+        Assert.That(report.NoResults.Select(r => r.Query), Is.EqualTo(CodePointOrder));
+    }
+
+    // SRCH-R31: what makes a recorded search usable is decided by the request's filters, so each is pinned here.
+    [Test]
+    public void The_request_counts_a_search_as_usable_only_with_a_query_a_known_surface_and_a_result_count()
+    {
+        using var body = JsonDocument.Parse(SearchReportQuery.Body(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)));
+        var aggregations = body.RootElement.GetProperty("aggregations");
+        var usable = aggregations.GetProperty("in_period").GetProperty("aggs").GetProperty("usable");
+
+        Assert.That(aggregations.GetProperty("no_time").GetProperty("filter").GetRawText(), Is.EqualTo("{\"bool\":{\"must_not\":{\"exists\":{\"field\":\"ts\"}}}}"));
+        Assert.That(
+            usable.GetProperty("filter").GetRawText(),
+            Is.EqualTo("{\"bool\":{\"filter\":[{\"exists\":{\"field\":\"query_norm\"}},{\"terms\":{\"surface\":[\"articles\",\"lectures\"]}},{\"range\":{\"result_count\":{\"gte\":0}}}]}}"));
+    }
+
+    [Test]
+    public void The_request_counts_a_search_that_found_nothing_by_a_result_count_of_zero()
+    {
+        using var body = JsonDocument.Parse(SearchReportQuery.Body(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)));
+        var usable = body.RootElement.GetProperty("aggregations").GetProperty("in_period").GetProperty("aggs").GetProperty("usable").GetProperty("aggs");
+
+        foreach (var surface in new[] { "articles", "lectures" })
+        {
+            Assert.That(usable.GetProperty("top_" + surface).GetProperty("filter").GetRawText(), Is.EqualTo($"{{\"term\":{{\"surface\":\"{surface}\"}}}}"));
+            Assert.That(
+                usable.GetProperty("top_" + surface).GetProperty("aggs").GetProperty("queries").GetProperty("aggs").GetProperty("none").GetProperty("filter").GetRawText(),
+                Is.EqualTo("{\"term\":{\"result_count\":0}}"));
+            Assert.That(
+                usable.GetProperty("none_" + surface).GetProperty("filter").GetRawText(),
+                Is.EqualTo($"{{\"bool\":{{\"filter\":[{{\"term\":{{\"surface\":\"{surface}\"}}}},{{\"term\":{{\"result_count\":0}}}}]}}}}"));
+        }
     }
 
     [Test]

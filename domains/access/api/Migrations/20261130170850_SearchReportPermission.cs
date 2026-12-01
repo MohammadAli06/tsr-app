@@ -12,8 +12,8 @@ namespace Tsr.Access.Api.Migrations
         {
             migrationBuilder.Sql(
                 """
-                insert into access.permissions (name, description) values ('searchreport:read:all', 'Read the search report');
-                insert into access.role_permissions (roleid, permission) values (1, 'searchreport:read:all');
+                insert into access.permissions (name, description) values ('search-report:read:all', 'Read the search report');
+                insert into access.role_permissions (roleid, permission) values (1, 'search-report:read:all');
                 """);
         }
 
@@ -22,8 +22,8 @@ namespace Tsr.Access.Api.Migrations
         {
             migrationBuilder.Sql(
                 """
-                delete from access.role_permissions where roleid = 1 and permission = 'searchreport:read:all';
-                delete from access.permissions where name = 'searchreport:read:all';
+                delete from access.role_permissions where roleid = 1 and permission = 'search-report:read:all';
+                delete from access.permissions where name = 'search-report:read:all';
                 """);
         }
     }

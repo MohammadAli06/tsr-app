@@ -1,5 +1,5 @@
 # GET /me/permissions: what each kind of member may do, the scopes behind it, the two navigation facts and the revision
-# One file, run unchanged against the new API and PHP (tools/access-contract.sh dev|parity). Each fixture member
+# One file, run unchanged against the new API and PHP (tools/access-contract.sh dev|parity); the one part that differs, the end of the super admin's list, is in two side files. Each fixture member
 # signs in at that side's Auth emulator, then the whole answer is asserted: every permission in order and every
 # scope, not only the status. Fixtures: one member per role, one with named grants, and the guest; none has any
 # class relationship. Only synthetic .invalid emails (fixtures.vars, db/synthetic/seed.sql).
@@ -141,7 +141,8 @@ HTTP 404
 [Asserts]
 header "X-Permissions-Revision" == "{{member_revision}}"
 
-# Super admin, role 1
+# Super admin, role 1. The number of permissions and the list from index 46 on differ between the two sides (the new API has search-report:read:all, which PHP
+# does not): they are in me-permissions-superadmin-php-only.hurl and me-permissions-superadmin-new-api.hurl. Indexes 0 to 45 are the same on both.
 POST {{emulator_url}}/projects/{{project_id}}/accounts
 Authorization: Bearer owner
 Content-Type: application/json
@@ -162,7 +163,6 @@ HTTP 200
 jsonpath "$.version" == 5
 jsonpath "$.issued_at" matches "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{6}\\+00:00$"
 jsonpath "$.*" count == 6
-jsonpath "$.permissions" count == 59
 jsonpath "$.permissions[0]" == "account:delete:self"
 jsonpath "$.permissions[1]" == "api-docs:read:all"
 jsonpath "$.permissions[2]" == "attendance:read:self"
@@ -209,19 +209,6 @@ jsonpath "$.permissions[42]" == "registrations:approve:all"
 jsonpath "$.permissions[43]" == "registrations:read:all"
 jsonpath "$.permissions[44]" == "registrations:reject:all"
 jsonpath "$.permissions[45]" == "reports:read:all"
-jsonpath "$.permissions[46]" == "sessions:create:all"
-jsonpath "$.permissions[47]" == "sessions:read:enrolled"
-jsonpath "$.permissions[48]" == "sessions:update:all"
-jsonpath "$.permissions[49]" == "spot-quizzes:manage:all"
-jsonpath "$.permissions[50]" == "standard-mcqs:update:all"
-jsonpath "$.permissions[51]" == "students:enrol:all"
-jsonpath "$.permissions[52]" == "students:transfer:all"
-jsonpath "$.permissions[53]" == "summary-report:read:all"
-jsonpath "$.permissions[54]" == "syllabus:read:all"
-jsonpath "$.permissions[55]" == "syllabus:update:all"
-jsonpath "$.permissions[56]" == "teachers:lookup:all"
-jsonpath "$.permissions[57]" == "teachers:read:all"
-jsonpath "$.permissions[58]" == "whatsapp:manage:all"
 jsonpath "$.scopes.gender" == null
 jsonpath "$.scopes.*" count == 6
 jsonpath "$.scopes.assigned" count == 0

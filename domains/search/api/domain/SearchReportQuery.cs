@@ -24,6 +24,10 @@ internal static class SearchReportQuery
 
     private static readonly string[] Surfaces = ["articles", "lectures"];
 
+    // Equal rows are ordered by query, code point by code point: the order Elasticsearch gives its keys (UTF-8 bytes). An ordinal comparison is by UTF-16 unit, which differs for a
+    // character outside the basic plane.
+    private static readonly Comparer<string> ByCodePoint = Comparer<string>.Create(CompareByCodePoint);
+
     /// <summary>Asks the index for the report. An answer that is partial or unreadable, and any engine failure, is a <see cref="SearchUnavailableException"/>.</summary>
     /// <exception cref="SearchUnavailableException">The index could not be read.</exception>
     public static async Task<SearchReportData> ReadAsync(ILibraryIndex index, DateOnly from, DateOnly to, CancellationToken ct)
@@ -85,13 +89,34 @@ internal static class SearchReportQuery
 
         var top = Surfaces
             .SelectMany(surface => Buckets(usable, "top_" + surface).Select(bucket => new TopRow(bucket.Key, surface, bucket.Count, bucket.GetProperty("none").GetProperty("doc_count").GetInt64())))
-            .OrderByDescending(row => row.Searches).ThenBy(row => row.Query, StringComparer.Ordinal).ThenBy(row => Array.IndexOf(Surfaces, row.Surface))
+            .OrderByDescending(row => row.Searches).ThenBy(row => row.Query, ByCodePoint).ThenBy(row => Array.IndexOf(Surfaces, row.Surface))
             .Take(MaxRows).ToList();
         var noResults = Surfaces
             .SelectMany(surface => Buckets(usable, "none_" + surface).Select(bucket => new NoResultRow(bucket.Key, surface, bucket.Count)))
-            .OrderByDescending(row => row.Searches).ThenBy(row => row.Query, StringComparer.Ordinal).ThenBy(row => Array.IndexOf(Surfaces, row.Surface))
+            .OrderByDescending(row => row.Searches).ThenBy(row => row.Query, ByCodePoint).ThenBy(row => Array.IndexOf(Surfaces, row.Surface))
             .Take(MaxRows).ToList();
         return new SearchReportData(noResults, top, leftOut);
+    }
+
+    private static int CompareByCodePoint(string? left, string? right)
+    {
+        var leftRunes = (left ?? string.Empty).EnumerateRunes().GetEnumerator();
+        var rightRunes = (right ?? string.Empty).EnumerateRunes().GetEnumerator();
+        while (true)
+        {
+            var hasLeft = leftRunes.MoveNext();
+            var hasRight = rightRunes.MoveNext();
+            if (!hasLeft || !hasRight)
+            {
+                return hasLeft.CompareTo(hasRight);
+            }
+
+            var order = leftRunes.Current.Value.CompareTo(rightRunes.Current.Value);
+            if (order != 0)
+            {
+                return order;
+            }
+        }
     }
 
     private readonly record struct Bucket(string Key, long Count, JsonElement Element)
@@ -116,6 +141,7 @@ internal static class SearchReportQuery
         json.WriteEndObject();
     }
 
+    // The period ends before the midnight after its last day. The last day a date can hold has no day after it, so that period has no end.
     private static void WriteInPeriod(Utf8JsonWriter json, DateOnly from, DateOnly to)
     {
         json.WriteStartObject("in_period");
@@ -123,7 +149,11 @@ internal static class SearchReportQuery
         json.WriteStartObject("range");
         json.WriteStartObject("ts");
         json.WriteString("gte", Midnight(from));
-        json.WriteString("lt", Midnight(to.AddDays(1)));
+        if (to < DateOnly.MaxValue)
+        {
+            json.WriteString("lt", Midnight(to.AddDays(1)));
+        }
+
         json.WriteEndObject();
         json.WriteEndObject();
         json.WriteEndObject();

@@ -104,13 +104,24 @@ jsonpath "$.no_results[?(@.query=='qzxreportprobe')].searches" >= 1
 jsonpath "$.no_results[?(@.query=='zorvath')]" not exists
 jsonpath "$.top[?(@.query=='qzxclickprobe')]" not exists
 jsonpath "$.top[?(@.query=='Zorvath')]" not exists
-jsonpath "$.left_out" isInteger
+# Every search this stack records is usable, and a click is not a search: were clicks read, each would be counted here (it has no result count)
+jsonpath "$.left_out" == 0
 
 # A day before any search was recorded: two empty lists (SRCH-R27)
 GET {{base_url}}/search/report?from=2020-01-01&to=2020-01-01
 Authorization: {{auth_edge_search}}
 HTTP 200
 [Asserts]
+jsonpath "$.no_results" count == 0
+jsonpath "$.top" count == 0
+jsonpath "$.left_out" == 0
+
+# A day after today is allowed and holds no event, up to the last day a date can hold
+GET {{base_url}}/search/report?from=9999-12-01&to=9999-12-31
+Authorization: {{auth_edge_search}}
+HTTP 200
+[Asserts]
+jsonpath "$.to" == "9999-12-31"
 jsonpath "$.no_results" count == 0
 jsonpath "$.top" count == 0
 jsonpath "$.left_out" == 0
