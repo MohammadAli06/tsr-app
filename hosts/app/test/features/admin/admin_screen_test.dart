@@ -442,4 +442,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Feedback'), findsNothing);
   });
+
+  testWidgets(
+    'Without_the_permission_there_is_no_entry_and_the_route_redirects_entry',
+    (tester) async {
+      await _pump(tester, const AdminScreen(), _FixedPermissions(superAdmin));
+      await tester.pumpAndSettle();
+      expect(find.text('Search report'), findsNothing);
+    },
+  );
+
+  testWidgets('with search-report:read the admin screen shows the entry', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const AdminScreen(),
+      _FixedPermissions(['search-report:read:all']),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Search report'), findsOneWidget);
+  });
 }

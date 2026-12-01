@@ -168,6 +168,15 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
             color: AppTheme.primaryGreen,
             route: AppRoutes.adminFeedback,
           ),
+        if (capabilities.canReadSearchReport)
+          const _AdminTool(
+            title: 'Search report',
+            description:
+                'What people searched for in the Library, and what found nothing',
+            icon: Icons.manage_search,
+            color: AppTheme.secondaryGreen,
+            route: AppRoutes.adminSearchReport,
+          ),
       ],
     ),
     _AdminGroup(

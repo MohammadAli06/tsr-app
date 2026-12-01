@@ -623,6 +623,34 @@ void main() {
       );
     });
 
+    test(
+      'Without_the_permission_there_is_no_entry_and_the_route_redirects_route',
+      () {
+        expect(
+          redirectFor(
+            held(['reports:read:gender']),
+            AppRoutes.adminSearchReport,
+          ),
+          equals(AppRoutes.admin),
+        );
+        expect(
+          redirectFor(
+            held(['teachers:lookup:assigned']),
+            AppRoutes.adminSearchReport,
+          ),
+          equals(AppRoutes.home),
+          reason: 'a coordinator holds no dashboard module',
+        );
+        expect(
+          redirectFor(
+            held(['search-report:read:all']),
+            AppRoutes.adminSearchReport,
+          ),
+          isNull,
+        );
+      },
+    );
+
     test('deletion requests need deletion-requests:manage (#416)', () {
       final manager = held(['deletion-requests:manage:all']);
       expect(redirectFor(manager, AppRoutes.admin), isNull);
