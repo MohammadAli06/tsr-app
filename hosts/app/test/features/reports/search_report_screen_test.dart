@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +41,7 @@ class _FakeApi implements ApiClient {
     asked.add((from: from, to: to));
     final answer = answers[(asked.length - 1).clamp(0, answers.length - 1)];
     if (answer is ApiException) throw answer;
+    if (answer is Future<Map<String, dynamic>>) return answer;
     return answer as Map<String, dynamic>;
   }
 
@@ -49,12 +52,16 @@ class _FakeApi implements ApiClient {
 // 30 November 2026, late in the evening in UTC.
 DateTime _clock() => DateTime.utc(2026, 11, 30, 23, 30);
 
-Future<void> _open(WidgetTester tester, _FakeApi api) async {
+Future<void> _open(
+  WidgetTester tester,
+  _FakeApi api, {
+  DateTime Function() clock = _clock,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       key: UniqueKey(),
       overrides: [apiClientProvider.overrideWithValue(api)],
-      child: MaterialApp(home: SearchReportScreen(now: _clock)),
+      child: MaterialApp(home: SearchReportScreen(now: clock)),
     ),
   );
   await tester.pumpAndSettle();
@@ -101,6 +108,56 @@ void main() {
 
     expect(api.asked, [(from: '2026-11-01', to: '2026-11-30')]);
     expect(find.text('Days are counted in UTC'), findsOneWidget);
+  });
+
+  // The device's clock is local time. Half an hour either side of midnight
+  // UTC: wherever the device's day differs from the UTC day, one of these two
+  // fails when the screen counts in local time. (On a device set to UTC both
+  // pass either way.)
+  testWidgets('The_day_is_the_UTC_day_not_the_devices', (tester) async {
+    final late = _FakeApi([_report()]);
+    await _open(
+      tester,
+      late,
+      clock: () => DateTime.utc(2026, 11, 30, 23, 30).toLocal(),
+    );
+    expect(late.asked.single.to, '2026-11-30');
+
+    final early = _FakeApi([_report()]);
+    await _open(
+      tester,
+      early,
+      clock: () => DateTime.utc(2026, 12, 1, 0, 30).toLocal(),
+    );
+    expect(early.asked.single.to, '2026-12-01');
+  });
+
+  testWidgets('While_a_new_period_loads_the_old_answer_is_not_shown', (
+    tester,
+  ) async {
+    final second = Completer<Map<String, dynamic>>();
+    final api = _FakeApi([
+      _report(top: [_row('zorvath')]),
+      second.future,
+    ]);
+    await _open(tester, api);
+
+    await tester.tap(find.byIcon(Icons.date_range));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10'));
+    await tester.pump();
+    await tester.tap(find.text('12'));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('zorvath'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    second.complete(_report(top: [_row('qzxreportprobe')]));
+    await tester.pumpAndSettle();
+    expect(find.text('qzxreportprobe'), findsOneWidget);
   });
 
   testWidgets('Choosing_days_asks_for_that_period', (tester) async {

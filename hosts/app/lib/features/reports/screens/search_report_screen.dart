@@ -76,15 +76,18 @@ class _SearchReportScreenState extends ConsumerState<SearchReportScreen> {
           FutureBuilder<Map<String, dynamic>>(
             future: _report,
             builder: (context, snapshot) {
-              if (snapshot.hasError) return _error(snapshot.error!);
+              // A new period keeps the old answer in the snapshot until the
+              // new one arrives: show neither the old lists nor an old error.
               final data = snapshot.data;
-              if (data == null) {
+              final loading = snapshot.connectionState != ConnectionState.done;
+              if (loading || (data == null && !snapshot.hasError)) {
                 return const Padding(
                   padding: EdgeInsets.all(24),
                   child: Center(child: CircularProgressIndicator()),
                 );
               }
-              return _body(data);
+              if (snapshot.hasError) return _error(snapshot.error!);
+              return _body(data!);
             },
           ),
         ],
