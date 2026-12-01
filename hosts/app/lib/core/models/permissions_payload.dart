@@ -187,7 +187,8 @@ class PermissionsPayload {
       canAdminQuiz ||
       canCopyMcqs ||
       canReadAuditLog ||
-      canReviewFeedback;
+      canReviewFeedback ||
+      canReadSearchReport;
 
   bool get canBroadcast => can('notifications:broadcast');
 
@@ -302,6 +303,9 @@ class PermissionsPayload {
   /// Holds `feedback:review` in any scope (reviewers and super admin): may
   /// review member feedback and mark items handled or unhandled (#891).
   bool get canReviewFeedback => _heldScopes('feedback:review').isNotEmpty;
+
+  /// Holds `search-report:read` in any scope: may read the search report.
+  bool get canReadSearchReport => _heldScopes('search-report:read').isNotEmpty;
 
   /// Holds `parents:manage:self` (a member or student who may manage their own parents) (#633).
   bool get canManageOwnParents =>

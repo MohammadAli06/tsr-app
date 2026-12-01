@@ -59,6 +59,7 @@ import '../../features/reports/screens/mcq_adherence_screen.dart';
 import '../../features/reports/screens/mcq_summary_screen.dart';
 import '../../features/reports/screens/pending_report_screen.dart';
 import '../../features/reports/screens/reports_screen.dart';
+import '../../features/reports/screens/search_report_screen.dart';
 import '../../features/reports/screens/student_performance_screen.dart';
 import '../../features/reports/screens/subject_conduction_screen.dart';
 import '../../features/reports/screens/summary_report_screen.dart';
@@ -385,6 +386,7 @@ String? _handleRedirect(
         final hasAccessLog = capabilities.canReadAuditLog;
         final hasDeletionRequests = capabilities.canManageDeletionRequests;
         final hasFeedbackReview = capabilities.canReviewFeedback;
+        final hasSearchReport = capabilities.canReadSearchReport;
         final hasStandardMcqs = capabilities.canUpdateStandardMcqs;
         final hasQuizAdmin = capabilities.canAdminQuiz;
         final hasMcqCopy = capabilities.canCopyMcqs;
@@ -493,6 +495,11 @@ String? _handleRedirect(
         } else if (currentLocation == AppRoutes.adminFeedback) {
           if (!hasFeedbackReview) {
             debugPrint('🚫 No feedback:review permission');
+            return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
+          }
+        } else if (currentLocation == AppRoutes.adminSearchReport) {
+          if (!hasSearchReport) {
+            debugPrint('🚫 No search-report:read permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
         } else if (currentLocation == AppRoutes.adminStandardMcqs) {
@@ -1205,6 +1212,11 @@ List<RouteBase> _buildRoutes(
                   path: 'feedback',
                   name: RouteNames.adminFeedback,
                   builder: (context, state) => const FeedbackReviewScreen(),
+                ),
+                GoRoute(
+                  path: 'search-report',
+                  name: RouteNames.adminSearchReport,
+                  builder: (context, state) => const SearchReportScreen(),
                 ),
                 GoRoute(
                   path: 'standard-mcqs',

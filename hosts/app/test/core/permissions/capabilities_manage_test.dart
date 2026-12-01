@@ -39,6 +39,12 @@ void main() {
     expect(capabilities.managedGender, 2);
   });
 
+  test('the search report is passed through from the payload', () {
+    expect(_holding(['search-report:read:all']).canReadSearchReport, isTrue);
+    expect(_holding(['reports:read:all']).canReadSearchReport, isFalse);
+    expect(const Capabilities.none().canReadSearchReport, isFalse);
+  });
+
   test('a member who reads every gender may choose', () {
     final capabilities = _holding(['reports:read:all', 'teachers:read:all']);
 

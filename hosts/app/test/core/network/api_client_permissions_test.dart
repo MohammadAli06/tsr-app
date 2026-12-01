@@ -95,4 +95,22 @@ void main() {
       throwsA(isA<ApiException>()),
     );
   });
+
+  test('getSearchReport sends the two days to /search/report', () async {
+    final adapter = _Adapter([200]);
+    ApiClient().dio.httpClientAdapter = adapter;
+
+    final body = await ApiClient().getSearchReport(
+      from: '2026-11-01',
+      to: '2026-11-30',
+    );
+
+    expect(body, {'version': 5});
+    expect(adapter.requests.single.method, 'GET');
+    expect(adapter.requests.single.path, '/search/report');
+    expect(adapter.requests.single.queryParameters, {
+      'from': '2026-11-01',
+      'to': '2026-11-30',
+    });
+  });
 }
