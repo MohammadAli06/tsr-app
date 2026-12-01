@@ -157,6 +157,20 @@ void main() {
       expect(p.hasAdminModule, isFalse);
     });
 
+    test(
+      'search-report:read alone gives the search report and an admin module',
+      () {
+        final p = _parse(_body(['search-report:read:all']));
+        expect(p.canReadSearchReport, isTrue);
+        expect(p.hasAdminModule, isTrue);
+      },
+    );
+
+    test('without search-report:read the search report is hidden', () {
+      final p = _parse(_body(['reports:read:all']));
+      expect(p.canReadSearchReport, isFalse);
+    });
+
     test('donors:read alone gives the Donors entry and an admin module', () {
       final p = _parse(_body(['donors:read:all']));
       expect(p.canReadDonors, isTrue);

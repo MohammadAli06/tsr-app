@@ -457,6 +457,35 @@ class ApiClient {
     }
   }
 
+  /// Get the search report for the days [from] to [to] (yyyy-MM-dd).
+  Future<Map<String, dynamic>> getSearchReport({
+    required String from,
+    required String to,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/search/report',
+        queryParameters: {'from': from, 'to': to},
+      );
+      if (response.statusCode == 200) {
+        return response.data as Map<String, dynamic>;
+      }
+      throw ApiException(
+        'Failed to get the search report',
+        response.statusCode ?? 500,
+      );
+    } on DioException catch (e) {
+      throw _handleDioException(e);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException(
+        'Unexpected error getting the search report',
+        500,
+      );
+    }
+  }
+
   /// Register device for push notifications
   Future<void> registerDevice(String fcmToken) async {
     try {
