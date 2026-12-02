@@ -10,7 +10,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
-php_sql() { parity exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" tsr_synth -N -B'; }
+# shellcheck disable=SC1091
+. "$(dirname "${BASH_SOURCE[0]}")/db.sh"
+php_sql() { parity_db -N -B; }
 
 php_sql < tools/parity-php/membership-fixtures.sql
 

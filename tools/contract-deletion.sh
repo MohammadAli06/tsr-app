@@ -19,6 +19,8 @@ cd "$ROOT"
 . tools/stack-env.sh
 # shellcheck disable=SC1091
 . tools/parity-lock.sh
+# shellcheck disable=SC1091
+. tools/parity-php/db.sh
 
 PREPARE_ONLY=0
 if [ "${1:-}" = "--prepare" ]; then
@@ -41,7 +43,7 @@ MEMBERS=(
 BASE=$((9740100 + (($(date +%s) / 2) % 80) * 10))
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
-php_sql() { sed "s/__BASE__/$BASE/g" "$1" | parity exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" tsr_synth'; }
+php_sql() { sed "s/__BASE__/$BASE/g" "$1" | parity_db; }
 test_sql() { sed "s/__BASE__/$BASE/g" "$1" | docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr > /dev/null; }
 
 KEPT=()

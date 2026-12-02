@@ -1,10 +1,15 @@
 # PHP API (tsr-account) on SYNTHETIC data only, for contract tests. Local only.
 # No container_name anywhere: names are derived from the project, so nothing
 # here can collide with the tsr-account or tsr-app-dev containers.
-# Source: build/parity-php/src (a clean `git archive` of tsr-account develop).
+# Source: the tsr-account checkout itself (TSR_ACCOUNT_DIR, default ~/Projects/tsr-account), mounted read-only: no copy.
+# Database: tsr_synth on tsr-account's own MariaDB server (container tsr_mysql), reached as the user tsr_parity, which is
+# granted tsr_synth and nothing else, so nothing here can read or write that server's other databases.
+# tsr-account's own containers are not changed, restarted or reconfigured by this file.
 name: tsr-parity
 
 services:
+  # The former private database. No contract script uses it any more; kept only for the tools that
+  # still read it: tools/parity-php/s2-source.sh, tools/load/run.sh, tools/access-catalog/export.sh, tools/patrol-lane.sh.
   db:
     image: mariadb:11.4
     environment:
@@ -33,16 +38,13 @@ services:
     environment:
       UV_PROJECT_ENVIRONMENT: /tmp/synth-venv
       UV_CACHE_DIR: /tmp/uv-cache
-      SYNTH_DB_HOST: db
+      SYNTH_DB_HOST: tsr_mysql
       SYNTH_DB_USER: ${PARITY_DB_USER}
       SYNTH_DB_PASSWORD: ${PARITY_DB_PASSWORD}
       SYNTH_DB_NAME: ${PARITY_DB_NAME}
     volumes:
-      - ../../build/parity-php/src/tools/synthetic-data:/work:ro
-    networks: [parity]
-    depends_on:
-      db:
-        condition: service_healthy
+      - ${TSR_ACCOUNT_DIR:-${HOME}/Projects/tsr-account}/tools/synthetic-data:/work:ro
+    networks: [tsr-account]
 
   # The service name and port are fixed: the PHP verifier only accepts the
   # emulator at firebase-emulator:9099. Accounts live in memory.
@@ -52,7 +54,7 @@ services:
     ports:
       - "127.0.0.1:${PARITY_EMULATOR_PORT}:9099"
     volumes:
-      - ../../build/parity-php/src/tools/auth-emulator:/cfg:ro
+      - ${TSR_ACCOUNT_DIR:-${HOME}/Projects/tsr-account}/tools/auth-emulator:/cfg:ro
       - parity_emulator_cache:/root/.npm
     networks: [parity]
     healthcheck:
@@ -63,10 +65,23 @@ services:
       retries: 30
       start_period: 60s
 
+  # The only door from this project to tsr-account's network: a TCP relay to its MariaDB server, and to nothing else.
+  # The api itself is NOT on that network, so it cannot reach tsr-account's notifier, Redis or Elasticsearch
+  # (on that network the WhatsApp routes would call the real notifier).
+  mysql-relay:
+    image: node:22-alpine
+    command: ["node", "-e", "const n=require('net');n.createServer(c=>{const s=n.connect(3306,'tsr_mysql');c.pipe(s).pipe(c);c.on('error',()=>s.destroy());s.on('error',()=>c.destroy());}).listen(3306)"]
+    networks: [parity, tsr-account]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(3306,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     image: tsr-parity/php-api:local
     build:
-      context: ../../build/parity-php/src
+      context: ${TSR_ACCOUNT_DIR:-${HOME}/Projects/tsr-account}
       dockerfile: .docker/Dockerfile.webapp
     # Mobile-API vhost on plain :80, as in tsr-account's docker-compose.yml.
     command: ["sh", "-c", "a2dissite 000-default && a2ensite mobileapi && exec apache2-foreground"]
@@ -74,7 +89,7 @@ services:
       - "127.0.0.1:${PARITY_API_PORT}:80"
     environment:
       APP_ENV: local
-      MYSQL_HOST: db
+      MYSQL_HOST: mysql-relay
       MYSQL_DATABASE: ${PARITY_DB_NAME}
       MYSQL_USER: ${PARITY_DB_USER}
       MYSQL_PASSWORD: ${PARITY_DB_PASSWORD}
@@ -83,11 +98,20 @@ services:
       FIREBASE_AUTH_EMULATOR_HOST: firebase-emulator:9099
       FIREBASE_SERVICE_ACCOUNT_B64: ""
     volumes:
+      # The code is the checkout, as it is now (the image gives only PHP, Apache and the vhost).
+      - ${TSR_ACCOUNT_DIR:-${HOME}/Projects/tsr-account}:/var/www/html:ro
       # The one synthetic app-version catalog both sides read (domains/platform/spec/tests); it replaces the file baked into the image.
       - ../../domains/platform/spec/tests/app_versions.synthetic.json:/var/www/html/web/data/app_versions.json:ro
+      # PHP appends to this one file inside the code tree (it is gitignored there); here the lines are thrown away.
+      - /dev/null:/var/www/html/web/score/log.txt
+    # The three folders PHP writes to stay inside the container, so a run leaves nothing in the checkout.
+    tmpfs:
+      - /var/www/html/logs
+      - /var/www/html/cache
+      - /var/www/html/state
     networks: [parity]
     depends_on:
-      db:
+      mysql-relay:
         condition: service_healthy
       firebase-emulator:
         condition: service_healthy
@@ -101,6 +125,10 @@ services:
 
 networks:
   parity:
+  # tsr-account's own network: only mysql-relay and the one-shot loader join it.
+  tsr-account:
+    name: tsr-account_default
+    external: true
 
 volumes:
   parity_db:
