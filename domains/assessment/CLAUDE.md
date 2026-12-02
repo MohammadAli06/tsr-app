@@ -23,7 +23,9 @@ Tables (10): `spot_quizzes`, `spot_quiz_questions`, `spot_quiz_submissions`, `sp
 
 `access` (`Permissions`), `notifications` (`NotificationsCommands.AnnounceAsync`, written by the settings refresh when a quiz goes live, and `AnnounceCountedAsync` by a quiz publish), `platform` (`ReportExport`) (`AssessmentModule.Dependencies`). No public interface.
 
-Read in SQL through published views: `classes.v_enrolments` (enrolment, enrolled students), `classes.v_classes` (class code, status, level name and order, city, gender, language), `identity.v_users` (a student's email), `membership.v_members` (the member's gender, name, city, country), `membership.v_guardian_links` (a parent's link).
+Published command: `AssessmentCommands.MoveQuizRecordsAsync(tx, fromToken, toToken, dropFromQuizIds, dropToQuizIds, ct)` (`api/AssessmentCommands.cs`): the losing side's submissions and responses are deleted, the rest move to the other token, no quiz lock (as PHP). Its only caller is `classes` (the extra-student link); proved by `db/tests/LinkCommandsTests.cs`. The quiz sheet import reads an old number as the member's (`domain/LinkedTokens.cs`; the downloaded participants and `excluded_tokens` through `identity.v_token_aliases`; the quiz-info check stays unmapped, as PHP); proved by `db/tests/LinkImportTests.cs`.
+
+Read in SQL through published views: `identity.v_token_aliases`, `classes.v_enrolments` (enrolment, enrolled students), `classes.v_classes` (class code, status, level name and order, city, gender, language), `identity.v_users` (a student's email), `membership.v_members` (the member's gender, name, city, country), `membership.v_guardian_links` (a parent's link).
 
 ## Rules for this domain
 

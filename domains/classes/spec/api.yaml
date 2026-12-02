@@ -1312,6 +1312,62 @@ paths:
         "422": {$ref: "#/components/responses/CodedDetail"}
         "429": {$ref: "#/components/responses/Problem"}
         "500": {$ref: "#/components/responses/Problem"}
+    post:
+      operationId: linkExtraStudent
+      summary: Link an extra student to the member they really are
+      description: |
+        Body {resolutions: [{kind, itemId, keep}]} (kind one of membership, attendance, registration, event, quiz; itemId a whole number; keep "member" or "extra"): one choice for each conflict of the preview, once each. Order: students:link at any reach (403, no code; the body is not read), the body (413, 422), the shape of the resolutions (422 invalid_resolutions; not logged, not counted), the admin audit row, 30 an hour per caller in the preview's bucket (429), an empty reach (403 code forbidden), at most 500 resolutions of the five kinds (422 invalid_resolutions), then one transaction under the advisory lock of each number and the row lock of each user: the check again (as the preview, except 409 not_extra_student), the conflicts again (422 too_many_conflicts), and the resolutions against them (409 records_changed with the fresh preview). Then the losing side of each conflict is deleted, every other record of the extra student moves to the member, the extra student's notifications, profile, role and account are deleted, the old number is kept as a pointer, one audit row is written for each class the extra student was ever in, and the event classes.student_linked. Any failure is 500 "Nothing was changed". A link cannot be undone. Slice: features/admin-extra-student-link/AdminExtraStudentLink.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+        - {name: member_token, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                resolutions:
+                  type: array
+                  items:
+                    type: object
+                    required: [kind, itemId, keep]
+                    properties:
+                      kind: {type: string, enum: [membership, attendance, registration, event, quiz]}
+                      itemId: {type: integer}
+                      keep: {type: string, enum: [member, extra]}
+      responses:
+        "200":
+          description: Linked
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [linked, memberToken, classIds]
+                properties:
+                  linked: {type: boolean}
+                  memberToken: {type: integer}
+                  classIds: {type: array, items: {type: integer}}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/CodedDetail"}
+        "404": {$ref: "#/components/responses/CodedDetail"}
+        "409":
+          description: not_extra_student, or records_changed with the fresh preview
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [detail, code]
+                properties:
+                  detail: {type: string}
+                  code: {type: string, enum: [not_extra_student, records_changed]}
+                  preview: {$ref: "#/components/schemas/ExtraStudentLinkPreview"}
+        "413": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/CodedDetail"}
+        "429": {$ref: "#/components/responses/Problem"}
+        "500": {$ref: "#/components/responses/Problem"}
   /admin/deactivated-classes:
     get:
       operationId: listDeactivatedClasses

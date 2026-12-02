@@ -90,4 +90,48 @@ public static class IdentityCommands
         await Outbox.WriteAsync(tx, "identity.member_created", new MemberCreated(token), IdentityJson.Default.MemberCreated, clock, ct);
         return token;
     }
+
+    /// <summary>Most people one lock call takes: the two of a link (PHP <c>userIds</c> reads at most ten).</summary>
+    public const int MaxLockedUsers = 10;
+
+    /// <summary>
+    /// PHP <c>StudentLinkModel::linkLocked</c>'s <c>UPDATE users SET roleid = roleid WHERE id = ?</c> (studentlink.php:230-233): takes the row lock of each user, lowest id first, one statement each, so two links of the same
+    /// people cannot deadlock and a sign-in that would set <c>lastlogin</c> waits. The lock lasts until the caller's transaction ends. Run inside the caller's transaction.
+    /// </summary>
+    public static async Task LockUsersAsync(DbTx tx, IReadOnlyList<int> userIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentNullException.ThrowIfNull(userIds);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(userIds.Count, MaxLockedUsers);
+        foreach (var id in userIds)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
+        }
+
+        foreach (var id in userIds.Order())
+        {
+            await tx.ListAsync($"""select id as "Value" from identity.users where id = {id} for update""", row => row.Int("Value"), ct);
+        }
+    }
+
+    /// <summary>
+    /// The identity part of PHP's extra-student link (studentlink.php:264-266): deletes the user row <paramref name="userId"/> (it must hold <paramref name="oldToken"/>) and keeps the old number as a pointer to
+    /// <paramref name="memberToken"/> (<c>identity.token_aliases</c>, made by <paramref name="linkedBy"/>, the time by default). Throws <see cref="InvalidOperationException"/> when no row was deleted: the caller checked under the lock that it exists.
+    /// The profile and the role are the owners' (<c>MembershipCommands.RemoveProfileAsync</c>, <c>AccessCommands.RemoveRoleAsync</c>). Run inside the caller's transaction.
+    /// </summary>
+    public static async Task RetireMemberAsync(DbTx tx, int userId, int oldToken, int memberToken, int linkedBy, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(oldToken);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(memberToken);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(linkedBy);
+        var deleted = await tx.ExecuteAsync($"delete from identity.users where id = {userId} and token = {oldToken}", ct);
+        if (deleted == 0)
+        {
+            throw new InvalidOperationException("The user to retire does not exist.");
+        }
+
+        await tx.ExecuteAsync($"insert into identity.token_aliases (old_token, member_token, linked_by) values ({oldToken}, {memberToken}, {linkedBy})", ct);
+    }
 }

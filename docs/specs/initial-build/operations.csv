@@ -171,6 +171,7 @@ POST,/admin/class-access/rules/{id}/revoke,access,create,built
 GET,/admin/members/{token},classes,create,built
 POST,/admin/members/{token}/enrolments,classes,create,built
 GET,/admin/extra-students/{token}/link/{member_token},classes,create,built
+POST,/admin/extra-students/{token}/link/{member_token},classes,create,built
 GET,/admin/deactivated-classes,classes,create,built
 GET,/admin/deactivated-classes/candidates,classes,create,built
 POST,/classes/{class_id}/deactivate,classes,create,built

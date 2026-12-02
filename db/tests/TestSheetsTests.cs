@@ -57,10 +57,11 @@ public sealed partial class TestSheetsTests
     }
 
     [TearDown]
-    public void Stop()
+    public async Task StopAsync()
     {
         kit.Dispose();
         logs.Dispose();
+        await TestDatabase.ExecuteAsync("truncate identity.token_aliases");
     }
 
     // ---------------------------------------------------------------- the fakes

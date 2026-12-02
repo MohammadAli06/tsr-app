@@ -86,12 +86,13 @@ internal static class QuizAdmin
     public static Task EventAsync(DbTx tx, string action, TimeProvider clock, CancellationToken ct) =>
         Outbox.WriteAsync(tx, "assessment.quiz_state_changed", new QuizStateChanged(action), AssessmentJson.Default.QuizStateChanged, clock, ct);
 
-    /// <summary>PHP feasibility() I/O wrapper: the downloaded participants, their member data (in chunks) and the enrolled students, through the rules of <see cref="QuizEligibility"/>.</summary>
+    /// <summary>PHP feasibility() I/O wrapper: the downloaded participants, their member data (in chunks) and the enrolled students, through the rules of <see cref="QuizEligibility"/>. An old number in <c>excluded_tokens</c> excludes the member it was linked to (<see cref="LinkedTokens"/>).</summary>
     public static async Task<Feasibility> FeasibilityAsync(DbTx tx, QuizSettings settings, CancellationToken ct)
     {
         var days = ParticipantsOf(await QuizStateStore.LoadObjectAsync(tx, QuizStateStore.Participants, ct), settings.TotalQuizzes);
         var users = await UsersAsync(tx, days, settings, ct);
-        var feasibility = QuizEligibility.Compute(days, users, settings);
+        var excluded = await LinkedTokens.ResolveAsync(tx, LinkedTokens.ExcludedOf(settings), ct);
+        var feasibility = QuizEligibility.Compute(days, users, LinkedTokens.WithLinkedExcludedTokens(settings, excluded));
         await tx.ExecuteAsync($"savepoint quiz_students", ct);
         try
         {

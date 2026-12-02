@@ -86,6 +86,10 @@ Rule text (city, country, tag) matches ordinal ignore-case; PHP's `LOWER()=LOWER
 also treats `Zürich` and `Zurich` as equal. Not built; settle it when `classes` is built and class fixtures exist
 (`docs/specs/initial-build/php-parity-feedback.md`). A class two rules reach is listed twice in `assigned`, as PHP's view does.
 
+## Published commands (`api/AccessCommands.cs`)
+
+`RemoveRoleAsync(tx, userId, ct)` deletes a user's `user_roles` row on the caller's `DbTx`. Used by `classes` (the extra-student link: PHP's `users` delete took the role with it); proved by `db/tests/LinkCommandsTests.cs`. `Permissions` is scoped per request and the person removed is never the caller, so nothing is cleared from it.
+
 ## Where things are
 
 | Need | File |

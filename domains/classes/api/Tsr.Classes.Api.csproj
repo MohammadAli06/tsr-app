@@ -12,6 +12,7 @@
     <ProjectReference Include="../../membership/api/Tsr.Membership.Api.csproj" />
     <ProjectReference Include="../../identity/api/Tsr.Identity.Api.csproj" />
     <ProjectReference Include="../../notifications/api/Tsr.Notifications.Api.csproj" />
+    <ProjectReference Include="../../assessment/api/Tsr.Assessment.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- PhpFloat and RequestBodies moved to shared/api when assessment became their second user. -->

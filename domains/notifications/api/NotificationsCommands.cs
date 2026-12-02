@@ -169,4 +169,12 @@ public static class NotificationsCommands
             on conflict do nothing
             """, ct);
     }
+
+    /// <summary>PHP's extra-student link (studentlink.php:263): deletes the inbox of one member token and returns how many rows went. Run inside the caller's transaction.</summary>
+    public static async Task<int> DeleteInboxAsync(DbTx tx, int token, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(token);
+        return await tx.ExecuteAsync($"delete from notifications.user_notifications where user_token = {token}", ct);
+    }
 }

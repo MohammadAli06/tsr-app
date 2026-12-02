@@ -33,6 +33,9 @@ internal static class LinkConflicts
         new("quiz", SharedQuizAsync, QuizLabelsAsync, QuizSideAsync),
     ];
 
+    /// <summary>True for the five kinds a conflict can have (PHP <c>KINDS</c>).</summary>
+    public static bool IsKind(string name) => Kinds.Any(k => k.Name == name);
+
     /// <summary>Every conflict in kind order, or null when there are more than <see cref="MaxConflicts"/>.</summary>
     public static async Task<List<LinkConflict>?> ReadAsync(DbTx tx, int extraToken, int memberToken, CancellationToken ct)
     {

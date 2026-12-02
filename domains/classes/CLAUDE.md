@@ -4,7 +4,7 @@ Classes, levels, tags, schedules, sessions, attendance, enrolment, teachers, syl
 
 ## Status
 
-All 97 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
+All 98 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
 slice under `api/features/<slice>/`, its contract in `spec/tests/<slice>.hurl`, shapes and per-route rules in `spec/api.yaml` and
 in each slice's header comment. `GET /class-levels` (`api/features/class-levels/ClassLevels.cs`) is the slice template.
 
@@ -15,7 +15,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 | `guide*`, `me-guide*`, `syllabus-*` | 7 | guides by level, a member's guide by slug, the syllabus |
 | `my-*`, `child-*`, `teacher-detail` | 6 | my and a child's attendance and performance, a child's classes, one teacher |
 | `registration-*`, `join-preview` | 3 | a waiting registrant's classes, place, the public join preview |
-| `admin-*` | 16 | syllabus, transfers, member lookup and enrolment by token, the extra-student link preview (`capabilities/extra-student-link.md`), deactivated classes and candidates, teachers (list, training, import) |
+| `admin-*` | 17 | syllabus, transfers, member lookup and enrolment by token, the extra-student link preview and the link itself (`capabilities/extra-student-link.md`), deactivated classes and candidates, teachers (list, training, import) |
 | `report-*` | 34 | the class reports, their CSV and downloads, the MCQ reports, the recitation leaderboard, the pending nudge |
 
 | Part | State |
@@ -34,7 +34,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 
 ## Dependencies
 
-`access`, `platform`, `membership`, `identity`, `notifications` (`ClassesModule.Dependencies`). Register it after platform (`Program.cs`): its migration uses platform's collation.
+`access`, `platform`, `membership`, `identity`, `notifications`, `assessment` (`ClassesModule.Dependencies`; assessment for the link's quiz command). Register it after platform (`Program.cs`): its migration uses platform's collation.
 
 Other domains are read through their published `v_*` views in SQL: `membership.v_members`, `v_guardian_links`, `platform.v_genders`, `assessment.v_quiz_results`, `v_quizzes`, `v_standard_mcqs`, `v_class_mcq_copies`, `content.v_quran` (the surah list of the conduction screens), and for the extra-student link `identity.v_users`, `identity.v_token_aliases`, the six `v_link_blockers` (identity, membership, access, notifications, platform, assessment), `assessment.v_quiz_takings`, `assessment.v_quizzes` and `membership.v_registrations`.
 
@@ -49,6 +49,11 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | `IdentityCommands.CreateMemberAsync` | identity | bulk add |
 | `IdentityCommands.ChangeEmailAsync` | identity | edit a student |
 | `NotificationsCommands.LastNudgeAsync`, `AnnounceAsync` | notifications | the nudge |
+| `IdentityCommands.LockUsersAsync`, `RetireMemberAsync` | identity | the extra-student link |
+| `MembershipCommands.MoveRegistrationsAsync`, `RemoveProfileAsync` | membership | the extra-student link |
+| `AssessmentCommands.MoveQuizRecordsAsync` | assessment | the extra-student link |
+| `NotificationsCommands.DeleteInboxAsync` | notifications | the extra-student link |
+| `AccessCommands.RemoveRoleAsync` | access | the extra-student link |
 
 ## Rules specific to this domain
 
@@ -76,7 +81,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 
 | Class | Key | Used by |
 |---|---|---|
-| 7200001 | member token | POST /admin/members/{token}/enrolments |
+| 7200001 | member token (`domain/MemberLock.cs`) | POST /admin/members/{token}/enrolments; POST /admin/extra-students/{token}/link/{member_token} (both numbers, lowest first) |
 | 7300001 | teacher token | POST /reports/pending/nudge (the 24-hour rule is checked again under it) |
 
 ## Where things are
@@ -90,7 +95,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | Enrolment (PHP `addStudent`) and its rules | `api/domain/Enrolment.cs`, `EnrolmentRules.cs`, `WaitingRegistrant.cs` |
 | Conduction: rules, shared reads, the one write | `api/domain/ConductionRules.cs`, `ConductionData.cs`, `ConductionWriter.cs` |
 | Admin: syllabus, transfers, lookup, deactivation, teachers | `api/domain/SyllabusItems.cs`, `SyllabusRules.cs`, `ClassListing.cs`, `TransferRoster.cs`, `StudentMove.cs`, `MemberLookup.cs`, `MemberCard.cs`, `DeactivationView.cs`, `TeacherTraining.cs`, `TeacherWriter.cs` |
-| The extra-student link: who is an extra student, the reach, the people and the check, the conflicts, the preview | `api/domain/ExtraStudent.cs`, `LinkReach.cs`, `StudentLink.cs`, `LinkConflicts.cs`, `LinkPreview.cs`; slice `features/admin-extra-student-link-preview/`; database tests `db/tests/LinkPreviewTests.cs`, `LinkRosterTests.cs` |
+| The extra-student link: who is an extra student, the reach, the people and the check, the conflicts, the preview | `api/domain/ExtraStudent.cs`, `LinkReach.cs`, `StudentLink.cs`, `LinkConflicts.cs`, `LinkPreview.cs`; `LinkResolutions.cs`, `MemberLock.cs`; slices `features/admin-extra-student-link-preview/` and `features/admin-extra-student-link/`; database tests `db/tests/LinkPreviewTests.cs`, `LinkRosterTests.cs`, `LinkMoveTests.cs`, `LinkCommandsTests.cs`, `LinkSearchTests.cs` |
 | Reports: reach, months, weeks (PHP's `calendar_table` without the table), dates, CSV, figures | `api/domain/ReportScope.cs` (also `KeepAssignedAsync`), `ReportMonths.cs`, `ReportCalendar.cs`, `ReportDates.cs`, `ReportCsv.cs`, `ReportFigures.cs`, `NaturalCompare.cs` (PHP `strnatcmp`) |
 | One report's query and rules | `api/domain/<Name>Report.cs` with its `*Rules`, `*Figures`, `*Weeks` or `*Grid` file; also `ActiveTeachers`, `ClassSessionHistory`, `SyllabusCatalogue`, `TeacherView`; `SummaryRows` is shared by summary and pending |
 | MCQ reports and the leaderboard | `api/domain/McqSummaryReport.cs`, `McqAdherenceReport.cs`, `McqAdherence.cs` (the pending report's MCQ query too), `ReportClasses.cs`, `AskedClassIds.cs`, `QuranLeaderboard.cs` (shared with the students report) |
@@ -131,6 +136,7 @@ Database tests of this domain's writes and reports: `db/tests/ConductionWritesTe
 | `classes.syllabus_item_updated` | syllabusId, changedBy | PUT /admin/syllabus/{id} |
 | `classes.syllabus_item_deleted` | syllabusId, deletedBy | DELETE /admin/syllabus/{id} |
 | `classes.teacher_nudged` | teacherToken, senderToken, classIds | POST /reports/pending/nudge (with send true) |
+| `classes.student_linked` | fromToken, toToken, classIds, linkedBy | POST /admin/extra-students/{token}/link/{member_token} |
 | `classes.teacher_training_changed` | token, salman, abuzar, miqdad, ammar, bilal, changedBy, batchId | POST /admin/teachers/training, POST /admin/teachers/import (one per teacher) |
 
 Consumed: none.

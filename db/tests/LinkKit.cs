@@ -37,7 +37,8 @@ internal static class LinkKit
           assessment.quiz_registrations, assessment.quiz_responses, assessment.spot_quiz_responses, assessment.spot_quiz_submissions,
           assessment.spot_quiz_questions, assessment.spot_quizzes,
           classes.class_attendance, classes.class_sessions, classes.class_students, classes.class_events_registration, classes.class_events,
-          classes.student_transfers, classes.teachers, classes.classes restart identity cascade
+          classes.student_transfers, classes.class_audit_log, classes.teachers, classes.classes,
+          notifications.user_notifications, notifications.notifications, assessment.quiz_state restart identity cascade
         """);
 
     /// <summary>The admin, a teacher, the lookups, three classes (A and B for gents, C for gents) and the two people of most tests: an extra student and a member.</summary>
