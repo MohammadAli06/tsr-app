@@ -75,7 +75,7 @@ Locations: `C` = `spec/tests/SubmitFeedbackContractTests.cs`, `U` = `api/domain/
 | FEEDBACK-Q3 | Reliability | Two simultaneous sends with the same member and client id store one message | concurrent retries happen on poor networks | Must | Inspection: `SubmitFeedback.cs` `StoreOnceAsync` (unique key plus duplicate-key recovery); Test: none yet (section 9) |
 | FEEDBACK-Q4 | Reliability | The event exists if and only if the message was stored (same transaction) | no lost or phantom events | Must | Inspection: `SubmitFeedback.cs` `InsertAsync`, `shared/api/Outbox.cs` |
 | FEEDBACK-Q5 | Compatibility | Store-live app builds keep working: no field or route removed or renamed; errors stay `{"detail"}` | installed apps cannot be updated at once | Must | Test: every case in C passes against each release |
-| FEEDBACK-Q6 | Compatibility | For the same synthetic data, listing and both marks answer on the new API as on PHP: status, fields, order and messages (the Manage tab of FEEDBACK-R33 excepted) | Must | Test: H, on both sides (`tools/contract-edge.sh test` and `parity`); `hosts/api/tests` (`RouteSurfaceTests`, `GatewayTests`, `SqlBoundaryTests`); `db/tests/PublishedViewsTests.cs` |
+| FEEDBACK-Q6 | Compatibility | For the same synthetic data, listing and both marks answer on the new API as on PHP: status, fields, order and messages (the Manage tab of FEEDBACK-R33 excepted) | the app must not notice which side answers | Must | Test: H, on both sides (`tools/contract-edge.sh test` and `parity`); `hosts/api/tests` (`RouteSurfaceTests`, `GatewayTests`, `SqlBoundaryTests`); `db/tests/PublishedViewsTests.cs` |
 
 
 ## 5. Rules and permissions
@@ -113,6 +113,6 @@ Locations: `C` = `spec/tests/SubmitFeedbackContractTests.cs`, `U` = `api/domain/
 
 ## 9. Known limitations, gaps and open questions
 - **Test gaps:** FEEDBACK-R3, R4, R6, R11, R12, R13; Q2 (automated PII check of logs and telemetry); Q3 (concurrent sends).
-- **Open (privacy):** account deletion does not yet erase or anonymise a member's feedback: `user_id` and the text stay (no foreign key clears it any more; domains/CLAUDE.md rule 11 says the erasure event must). Erase it, or keep it as
-  anonymised feedback? The text itself may identify the member.
+- **Erasure:** completing an account deletion erases the member's feedback (`PlatformCommands.EraseFeedbackAsync`, called by identity); until then a deleted member's items read "Former member" (FEEDBACK-D8).
+- **Test gap:** no test reliably proves the row lock of a mark (`Two_reviewers_marking_at_once_log_one_change` would probably pass without it: the window is too small to hit in one process).
 - **Review:** the revision header `X-Permissions-Revision` of a member who holds only `feedback:review` differs between PHP and the new API while the gateway splits paths (the app may fetch its permissions again more often). `feedback:review:all` is not in the grantable list (`admin-permission-member.hurl`), so a grant by name needs a direct database insert today. PHP's limit file is hourly: do not run the parity side more than about 10 times an hour.

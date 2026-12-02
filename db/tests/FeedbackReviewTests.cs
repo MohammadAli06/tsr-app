@@ -170,6 +170,7 @@ public sealed class FeedbackReviewTests
         var reply = await kit.SendAsync(Admin, HttpMethod.Get, "/admin/feedback");
 
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(reply.Json!["items"]!.AsArray(), Has.Count.EqualTo(3), reply.Body);
         foreach (var item in reply.Json!["items"]!.AsArray())
         {
             Assert.That(item!["sender"]!["name"]!.GetValue<string>(), Is.EqualTo("Former member"), item["id"]!.ToString());

@@ -13,11 +13,13 @@ HTTP 401
 jsonpath "$.detail" exists
 
 POST {{base_url}}/admin/feedback/927001/handle
+Content-Length: 0
 HTTP 401
 [Asserts]
 jsonpath "$.detail" exists
 
 POST {{base_url}}/admin/feedback/927001/unhandle
+Content-Length: 0
 HTTP 401
 [Asserts]
 jsonpath "$.detail" exists
@@ -133,12 +135,14 @@ HTTP 403
 
 POST {{base_url}}/admin/feedback/927002/handle
 Authorization: {{auth_edge_gents}}
+Content-Length: 0
 HTTP 403
 [Asserts]
 jsonpath "$.detail" == "You do not have permission to do that"
 
 POST {{base_url}}/admin/feedback/927005/unhandle
 Authorization: {{auth_edge_plain}}
+Content-Length: 0
 HTTP 403
 [Asserts]
 jsonpath "$.detail" == "You do not have permission to do that"
@@ -157,6 +161,7 @@ jsonpath "$.counts.handled" == 4
 # 8. Handle (by a reviewer who holds the permission by name): the item comes back handled, and it moves after the unhandled items
 POST {{base_url}}/admin/feedback/927001/handle
 Authorization: {{auth_edge_fb_named}}
+Content-Length: 0
 HTTP 200
 [Asserts]
 jsonpath "$.item.id" == 927001
@@ -185,6 +190,7 @@ jsonpath "$.counts.handled" == 5
 # 9. Unhandle: handledAt and handledBy are cleared
 POST {{base_url}}/admin/feedback/927001/unhandle
 Authorization: {{auth_edge_fb_named}}
+Content-Length: 0
 HTTP 200
 [Asserts]
 jsonpath "$.item.id" == 927001
@@ -195,6 +201,7 @@ jsonpath "$.item.handledBy" == null
 # 10. A repeated mark changes nothing: an item already handled stays as it was, an item not handled stays so
 POST {{base_url}}/admin/feedback/927006/handle
 Authorization: {{auth_edge_fb_admin}}
+Content-Length: 0
 HTTP 200
 [Asserts]
 jsonpath "$.item.isHandled" == true
@@ -202,6 +209,7 @@ jsonpath "$.item.handledAt" == "2026-01-12T10:00:00"
 
 POST {{base_url}}/admin/feedback/927002/unhandle
 Authorization: {{auth_edge_fb_admin}}
+Content-Length: 0
 HTTP 200
 [Asserts]
 jsonpath "$.item.isHandled" == false
@@ -211,36 +219,42 @@ jsonpath "$.item.handledBy" == null
 # 11. An item that does not exist: 404, for a malformed number, 0, a negative number, 19 digits and a number of no item
 POST {{base_url}}/admin/feedback/abc/handle
 Authorization: {{auth_edge_fb_admin}}
+Content-Length: 0
 HTTP 404
 [Asserts]
 jsonpath "$.detail" == "Feedback item not found"
 
 POST {{base_url}}/admin/feedback/0/handle
 Authorization: {{auth_edge_fb_admin}}
+Content-Length: 0
 HTTP 404
 [Asserts]
 jsonpath "$.detail" == "Feedback item not found"
 
 POST {{base_url}}/admin/feedback/-1/handle
 Authorization: {{auth_edge_fb_admin}}
+Content-Length: 0
 HTTP 404
 [Asserts]
 jsonpath "$.detail" == "Feedback item not found"
 
 POST {{base_url}}/admin/feedback/1234567890123456789/handle
 Authorization: {{auth_edge_fb_admin}}
+Content-Length: 0
 HTTP 404
 [Asserts]
 jsonpath "$.detail" == "Feedback item not found"
 
 POST {{base_url}}/admin/feedback/99999999/handle
 Authorization: {{auth_edge_fb_admin}}
+Content-Length: 0
 HTTP 404
 [Asserts]
 jsonpath "$.detail" == "Feedback item not found"
 
 POST {{base_url}}/admin/feedback/abc/unhandle
 Authorization: {{auth_edge_fb_admin}}
+Content-Length: 0
 HTTP 404
 [Asserts]
 jsonpath "$.detail" == "Feedback item not found"
