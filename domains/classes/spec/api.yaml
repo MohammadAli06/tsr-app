@@ -467,7 +467,7 @@ paths:
         - {name: class_id, in: path, required: true, schema: {type: string}}
       responses:
         "200":
-          description: "{students: [{token, name, email, mobile, joinedOn, notes, mcqAdmin}]}"
+          description: "{students: [{token, name, email, mobile, joinedOn, notes, mcqAdmin, extraStudent}]}; extraStudent is true for a person who never signed in and has no real email (an extra student), shown even to a caller who may not see the email"
           content:
             application/json:
               schema: {type: object}
@@ -569,7 +569,7 @@ paths:
       operationId: getClassManage
       summary: Everything the manage screen needs
       description: |
-        Active complete class (404), classes:update on it (403). {class, tags, schedules (with topics), lookups, can, students, removedStudents, mcqStudents, transferHistory, destinations}.
+        Active complete class (404), classes:update on it (403). {class, tags, schedules (with topics), lookups, can (update, enrol, setClassAdmin, transfer, link: whether the extra-student link is offered), students (each with extraStudent), removedStudents, mcqStudents, transferHistory, destinations}.
         Slice: features/class-manage/ClassManage.cs; payload: domain/ManagePayload.cs, domain/ClassRoster.cs.
       security:
         - memberToken: []
@@ -1287,6 +1287,29 @@ paths:
         "404": {$ref: "#/components/responses/Problem"}
         "409": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
+        "429": {$ref: "#/components/responses/Problem"}
+        "500": {$ref: "#/components/responses/Problem"}
+  /admin/extra-students/{token}/link/{member_token}:
+    get:
+      operationId: previewExtraStudentLink
+      summary: What linking an extra student to a member would do
+      description: |
+        students:link at any reach (403 "You do not have permission to do that", no code), then the admin audit row, then 30 previews an hour per caller (429; a preview the check refuses still counts; the bucket is the link's). An empty reach is 403 with code forbidden (until issue 170, the reach of a gender admin or coordinator is empty). The check, in order: 404 not_extra_student, 422 same_student, 422 member_is_guest (a path that is not plain digits too), 404 member_not_found (unknown, held by two accounts, or an old number), 422 member_is_extra_student, 422 unmovable_records, 422 other_gender, 422 too_many_conflicts (more than 500). Answers the member's card (as GET /admin/members/{token}), the extra student with their classes (at most 50) and every conflict. Changes nothing. A database failure is 500 "Nothing was changed". Slice: features/admin-extra-student-link-preview/AdminExtraStudentLinkPreview.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+        - {name: member_token, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The preview
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ExtraStudentLinkPreview"}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/CodedDetail"}
+        "404": {$ref: "#/components/responses/CodedDetail"}
+        "422": {$ref: "#/components/responses/CodedDetail"}
         "429": {$ref: "#/components/responses/Problem"}
         "500": {$ref: "#/components/responses/Problem"}
   /admin/deactivated-classes:
@@ -2161,7 +2184,58 @@ components:
             properties:
               detail:
                 type: string
+    CodedDetail:
+      description: |
+        An error with a machine-readable code beside the detail: {"detail": "...", "code": "..."}. A 403 for the permission itself has no code.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [detail]
+            properties:
+              detail:
+                type: string
+              code:
+                type: string
   schemas:
+    ExtraStudentLinkPreview:
+      type: object
+      required: [member, extra, conflicts]
+      properties:
+        member:
+          type: object
+          description: The member's card, the body of GET /admin/members/{token}
+        extra:
+          type: object
+          required: [token, name, classes]
+          properties:
+            token: {type: integer}
+            name: {}
+            classes:
+              type: array
+              items:
+                type: object
+                required: [id, code, name, current]
+                properties:
+                  id: {type: integer}
+                  code: {type: string}
+                  name: {}
+                  current: {type: boolean}
+        conflicts:
+          type: array
+          items: {$ref: "#/components/schemas/LinkConflict"}
+    LinkConflict:
+      type: object
+      description: |
+        An item both people hold. kind is membership, attendance, registration, event or quiz, in that order. label is the class code, the session date, the class code, the event name or the quiz name. member and extra are what each side holds (free objects: their fields depend on the kind).
+      required: [kind, itemId, classCode, label, member, extra]
+      properties:
+        kind: {type: string, enum: [membership, attendance, registration, event, quiz]}
+        itemId: {type: integer}
+        classCode: {type: [string, "null"]}
+        label: {}
+        member: {type: object}
+        extra: {type: object}
     ClassLevel:
       type: object
       required: [id, code, name]

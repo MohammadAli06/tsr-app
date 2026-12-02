@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tsr.Access.Api;
 using Tsr.Classes.Api.Features.AdminDeactivatedCandidates;
 using Tsr.Classes.Api.Features.AdminDeactivatedClasses;
+using Tsr.Classes.Api.Features.AdminExtraStudentLinkPreview;
 using Tsr.Classes.Api.Features.AdminMemberEnrol;
 using Tsr.Classes.Api.Features.AdminMemberGet;
 using Tsr.Classes.Api.Features.AdminSyllabusCreate;
@@ -192,6 +193,7 @@ public static class ClassesModule
         routes.MapAdminTransferSave();
         routes.MapAdminMemberGet();
         routes.MapAdminMemberEnrol();
+        routes.MapAdminExtraStudentLinkPreview();
         routes.MapReportConduction();
         routes.MapReportConductionDownload();
         routes.MapReportConductionAll();

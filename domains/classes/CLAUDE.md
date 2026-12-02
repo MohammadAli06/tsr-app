@@ -4,7 +4,7 @@ Classes, levels, tags, schedules, sessions, attendance, enrolment, teachers, syl
 
 ## Status
 
-All 96 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
+All 97 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
 slice under `api/features/<slice>/`, its contract in `spec/tests/<slice>.hurl`, shapes and per-route rules in `spec/api.yaml` and
 in each slice's header comment. `GET /class-levels` (`api/features/class-levels/ClassLevels.cs`) is the slice template.
 
@@ -15,7 +15,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 | `guide*`, `me-guide*`, `syllabus-*` | 7 | guides by level, a member's guide by slug, the syllabus |
 | `my-*`, `child-*`, `teacher-detail` | 6 | my and a child's attendance and performance, a child's classes, one teacher |
 | `registration-*`, `join-preview` | 3 | a waiting registrant's classes, place, the public join preview |
-| `admin-*` | 15 | syllabus, transfers, member lookup and enrolment by token, deactivated classes and candidates, teachers (list, training, import) |
+| `admin-*` | 16 | syllabus, transfers, member lookup and enrolment by token, the extra-student link preview (`capabilities/extra-student-link.md`), deactivated classes and candidates, teachers (list, training, import) |
 | `report-*` | 34 | the class reports, their CSV and downloads, the MCQ reports, the recitation leaderboard, the pending nudge |
 
 | Part | State |
@@ -36,7 +36,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 
 `access`, `platform`, `membership`, `identity`, `notifications` (`ClassesModule.Dependencies`). Register it after platform (`Program.cs`): its migration uses platform's collation.
 
-Other domains are read through their published `v_*` views in SQL: `membership.v_members`, `v_guardian_links`, `platform.v_genders`, `assessment.v_quiz_results`, `v_quizzes`, `v_standard_mcqs`, `v_class_mcq_copies`, `content.v_quran` (the surah list of the conduction screens).
+Other domains are read through their published `v_*` views in SQL: `membership.v_members`, `v_guardian_links`, `platform.v_genders`, `assessment.v_quiz_results`, `v_quizzes`, `v_standard_mcqs`, `v_class_mcq_copies`, `content.v_quran` (the surah list of the conduction screens), and for the extra-student link `identity.v_users`, `identity.v_token_aliases`, the six `v_link_blockers` (identity, membership, access, notifications, platform, assessment), `assessment.v_quiz_takings`, `assessment.v_quizzes` and `membership.v_registrations`.
 
 | Published command or interface used | Owner | Used by |
 |---|---|---|
@@ -89,7 +89,8 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | Guards and refusals | `api/domain/ClassGuards.cs` (the class reads), `AdminGuards.cs`, `ChildGuards.cs`, `Refusals.cs` |
 | Enrolment (PHP `addStudent`) and its rules | `api/domain/Enrolment.cs`, `EnrolmentRules.cs`, `WaitingRegistrant.cs` |
 | Conduction: rules, shared reads, the one write | `api/domain/ConductionRules.cs`, `ConductionData.cs`, `ConductionWriter.cs` |
-| Admin: syllabus, transfers, lookup, deactivation, teachers | `api/domain/SyllabusItems.cs`, `SyllabusRules.cs`, `ClassListing.cs`, `TransferRoster.cs`, `StudentMove.cs`, `MemberLookup.cs`, `DeactivationView.cs`, `TeacherTraining.cs`, `TeacherWriter.cs` |
+| Admin: syllabus, transfers, lookup, deactivation, teachers | `api/domain/SyllabusItems.cs`, `SyllabusRules.cs`, `ClassListing.cs`, `TransferRoster.cs`, `StudentMove.cs`, `MemberLookup.cs`, `MemberCard.cs`, `DeactivationView.cs`, `TeacherTraining.cs`, `TeacherWriter.cs` |
+| The extra-student link: who is an extra student, the reach, the people and the check, the conflicts, the preview | `api/domain/ExtraStudent.cs`, `LinkReach.cs`, `StudentLink.cs`, `LinkConflicts.cs`, `LinkPreview.cs`; slice `features/admin-extra-student-link-preview/`; database tests `db/tests/LinkPreviewTests.cs`, `LinkRosterTests.cs` |
 | Reports: reach, months, weeks (PHP's `calendar_table` without the table), dates, CSV, figures | `api/domain/ReportScope.cs` (also `KeepAssignedAsync`), `ReportMonths.cs`, `ReportCalendar.cs`, `ReportDates.cs`, `ReportCsv.cs`, `ReportFigures.cs`, `NaturalCompare.cs` (PHP `strnatcmp`) |
 | One report's query and rules | `api/domain/<Name>Report.cs` with its `*Rules`, `*Figures`, `*Weeks` or `*Grid` file; also `ActiveTeachers`, `ClassSessionHistory`, `SyllabusCatalogue`, `TeacherView`; `SummaryRows` is shared by summary and pending |
 | MCQ reports and the leaderboard | `api/domain/McqSummaryReport.cs`, `McqAdherenceReport.cs`, `McqAdherence.cs` (the pending report's MCQ query too), `ReportClasses.cs`, `AskedClassIds.cs`, `QuranLeaderboard.cs` (shared with the students report) |

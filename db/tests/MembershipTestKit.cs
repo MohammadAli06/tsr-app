@@ -25,6 +25,9 @@ internal sealed class MembershipTestKit : IDisposable
     public MembershipTestKit(string setting, string value) =>
         _factory = TestApi.Create().WithWebHostBuilder(builder => builder.UseSetting(setting, value));
 
+    /// <summary>A service of the API under test (for example the in-memory <c>MemberRateLimit</c>, to count who it tracks).</summary>
+    public T Service<T>() where T : notnull => _factory.Services.GetRequiredService<T>();
+
     public static Task ResetAsync() => TestDatabase.ExecuteAsync(
         """
         truncate identity.users, identity.account_deletion_requests, access.user_roles, membership.member_profiles,

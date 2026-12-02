@@ -66,6 +66,8 @@ internal static class ManagePayload
         }
 
         var can = await ClassRoster.CanAsync(permissions, caller, classId, ct);
+        var wireCan = can.ToWire();
+        wireCan["link"] = LinkReaches.MayLinkIn(await LinkReaches.OfAsync(permissions, caller, ct));
         var payload = new Dictionary<string, object?>
         {
             ["class"] = ClassWire(rows[0], configuration),
@@ -78,7 +80,7 @@ internal static class ManagePayload
                 ["topics"] = OptionsWire(await TopicsAsync(source, ct)),
                 ["timezones"] = Timezones.All,
             },
-            ["can"] = can.ToWire(),
+            ["can"] = wireCan,
         };
         foreach (var (key, value) in await ClassRoster.BuildAsync(source, classId, can, ct))
         {
