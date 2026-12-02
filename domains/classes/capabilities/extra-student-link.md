@@ -1,6 +1,6 @@
 # Link an extra student to a member
 
-Owner domain: `classes` · Status: partial (the preview, the roster flags and the link are built; the Hurl contract file, the claims and the reach of gender admins and coordinators are not)
+Owner domain: `classes` · Status: partial (the preview, the roster flags, the link and its Hurl contract on both sides are built; the claims and the reach of gender admins and coordinators are not)
 
 ## 1. Purpose
 An extra student is a stand-in person a teacher added to a class by name, who never signed in. When the real member registers, an operator links the stand-in to them so the history moves to the member. The operator first previews what the link would do, then links: one transaction moves the stand-in's records to the member, removes the stand-in and keeps the old number as a pointer. The class roster carries two flags so the screen offers the action only where it works.
@@ -35,7 +35,7 @@ An extra student is a stand-in person a teacher added to a class by name, who ne
 ## 4. Quality requirements (ISO/IEC 25010)
 | ID | Characteristic | Requirement (measurable) | Rationale | Priority | Verification: method, location |
 |---|---|---|---|---|---|
-| LINK-Q1 | Compatibility | The preview answers as PHP does for the same synthetic data (status, fields, messages) | the app is shared | Must | Test: the route's Hurl file on both sides (part 5; not yet written) |
+| LINK-Q1 | Compatibility | The preview answers as PHP does for the same synthetic data (status, fields, messages) | the app is shared | Must | Test: `domains/classes/spec/tests/extra-student-link.hurl` on both sides (PHP and the new API answer the same status, code, text and fields for every case in it), then the diff of `build/<side>/link-holdings.txt` (what each linked member holds: class rows, attendance, registrations, events, quiz submissions and answers, transfers, accounts, inbox, alias and audit rows; identical on the two sides) |
 
 ## 5. Rules and permissions
 `students:link` is held by roles 1 (all), 3 and 4 (gender), 5 (assigned). The gate passes at any reach. The reach (`domain/LinkReach.cs`) is `all` only until issue 170, so roles 3, 4 and 5 are refused with `forbidden` and `can.link` is false for them.
@@ -60,5 +60,6 @@ The link writes this domain's own tables (`class_students`, `class_attendance`, 
 | LINK-D4 | The reach of gender admins and coordinators is empty until issue 170 | a held reach that no code checks would be a cross-gender hole |
 
 ## 9. Known limitations, gaps and open questions
-- **Test gaps:** LINK-Q1 needs the Hurl file (part 5). The classes and assessment contracts (`tools/classes-contract.sh`, `tools/assessment-contract.sh`) were not run in this change; no Hurl file was run. LINK-R16 end to end with Elasticsearch is part 5.
+- **Test gaps:** the Hurl files cannot see the 30 an hour limit (LINK-R18: 31 calls by one operator; db tests), more than 500 conflicts or resolutions (LINK-R10), a failure in the middle of the move (LINK-R13), an extra student who signs in between the preview and the link (LINK-R11), the search index (LINK-R16) or the quiz sheet import (LINK-R14). The fixtures cannot hold an extra student with a blank or null email (the synthetic-stack guard refuses such a user row), so every fixture extra student has the stand-in email; the blank case is covered by `ExtraStudent.Tests.cs`.
+- **Contract files:** `extra-student-link-new-api.hurl` pins the refusal of roles 3, 4 and 5 (403 `forbidden`, LINK-D4); `extra-student-link-php-only.hurl` pins what PHP does for them (preview, link and `can.link` within their reach). Both go when issue 170 gives the new API the reach.
 - **Differences from PHP:** roles 3, 4 and 5 cannot preview or link until issue 170 (LINK-D4); claims (issue 1136) are not closed at a link; the user's `users` delete is three deletes here (account, profile, role) in one transaction; a link is also serialised with an enrolment by number (the advisory lock); search is sent nothing (LINK-D6).
