@@ -7,7 +7,7 @@ public sealed class PublishedViewsTests
 {
     public static readonly string[] Views =
     [
-        "identity.v_users", "membership.v_members", "membership.v_registrations", "membership.v_guardian_links",
+        "identity.v_users", "identity.v_completed_deletions", "membership.v_members", "membership.v_registrations", "membership.v_guardian_links",
         "classes.v_classes", "classes.v_enrolments", "classes.v_class_schedules", "classes.v_class_levels", "classes.v_teachers", "classes.v_guides","assessment.v_quiz_results", "assessment.v_quizzes", "assessment.v_standard_mcqs", "assessment.v_class_mcq_copies", "content.v_quran", "content.v_published_articles", "platform.v_genders",
     ];
 

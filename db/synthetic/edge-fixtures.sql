@@ -1,6 +1,6 @@
 /*
  * The edge lane fixtures for the new API's database: the same rows as tools/parity-php/edge-fixtures.sql (read the header there).
- * Loaded by tools/contract-edge.sh before every run; resets every row it owns. Synthetic only: tokens 927002 to 927012 and 927100, 927101, emails edge.<token>@example.invalid.
+ * Loaded by tools/contract-edge.sh before every run; resets every row it owns. Synthetic only: tokens 927002 to 927016 and 927100, 927101, emails edge.<token>@example.invalid.
  */
 DELETE FROM platform.admin_access_log WHERE token BETWEEN 927000 AND 927999;
 
@@ -154,3 +154,38 @@ INSERT INTO content.holy_quran (id, surah, arabic, verses) VALUES (111, 'Al-Masa
 INSERT INTO content.holy_quran (id, surah, arabic, verses) VALUES (112, 'Al-Ikhlas', 'ٱلْإِخْلَاص', 4) ON CONFLICT (id) DO UPDATE SET surah = excluded.surah, arabic = excluded.arabic, verses = excluded.verses;
 INSERT INTO content.holy_quran (id, surah, arabic, verses) VALUES (113, 'Al-Falaq', 'ٱلْفَلَق', 5) ON CONFLICT (id) DO UPDATE SET surah = excluded.surah, arabic = excluded.arabic, verses = excluded.verses;
 INSERT INTO content.holy_quran (id, surah, arabic, verses) VALUES (114, 'An-Nas', 'ٱلنَّاس', 6) ON CONFLICT (id) DO UPDATE SET surah = excluded.surah, arabic = excluded.arabic, verses = excluded.verses;
+
+-- The feedback review fixtures (domains/platform/spec/tests/feedback-review.hurl): the same rows as tools/parity-php/edge-fixtures.sql (read the header there).
+INSERT INTO identity.users (token, email)
+SELECT v.token, 'edge.' || v.token || '@example.invalid' FROM (VALUES (927013), (927014), (927015), (927016)) AS v (token)
+WHERE NOT EXISTS (SELECT 1 FROM identity.users u WHERE u.token = v.token);
+
+UPDATE identity.users u SET email = 'edge.' || u.token || '@example.invalid'
+WHERE u.token IN (927013, 927014, 927015, 927016) AND u.email <> 'edge.' || u.token || '@example.invalid';
+
+INSERT INTO membership.member_profiles (user_id, name, gender, mobile)
+SELECT u.id, CASE WHEN v.token = 927016 THEN '   ' ELSE 'Edge Member ' || v.token END, '1', '+91000092' || right(v.token::text, 4) FROM (VALUES (927013), (927014), (927015), (927016)) AS v (token)
+JOIN identity.users u ON u.token = v.token
+ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, gender = excluded.gender, mobile = excluded.mobile;
+
+DELETE FROM access.user_roles WHERE user_id IN (SELECT id FROM identity.users WHERE token IN (927013, 927014, 927015, 927016));
+INSERT INTO access.user_roles (user_id, roleid) SELECT id, 1 FROM identity.users WHERE token = 927013;
+
+DELETE FROM access.user_permissions WHERE id = 9270014 OR user_id IN (SELECT id FROM identity.users WHERE token = 927014);
+INSERT INTO access.user_permissions (id, user_id, permission, granted_by, reason, revoked_at, revoked_by, revoke_reason)
+SELECT 9270014, u.id, 'feedback:review:all', s.id, 'Edge feedback review grant', NULL::timestamptz, NULL::int, NULL::text FROM identity.users u, identity.users s WHERE u.token = 927014 AND s.token = 927013;
+
+DELETE FROM identity.account_deletion_requests WHERE id = 927901 OR token = 927015;
+INSERT INTO identity.account_deletion_requests (id, token, status, source, reason, contact_name, contact_email, operator_note, requested_at, confirmation_sent_at, completed_at, cancelled_at, handled_by)
+VALUES (927901, 927015, 'completed', 'app', NULL, 'Edge Member 927015', 'edge.927015@example.invalid', NULL, now() - interval '2 day', now() - interval '6 hour', now() - interval '5 hour', NULL, NULL);
+
+DELETE FROM platform.feedback WHERE id > 0;
+INSERT INTO platform.feedback (id, user_id, client_id, message, created_at, handled_at, handled_by) VALUES
+  (927001, (SELECT id FROM identity.users WHERE token = 927003), 'fixture-feedback-1', 'zorvath feedback 1 &amp; more', TIMESTAMPTZ '2026-01-05 10:00:00+00', NULL, NULL),
+  (927002, (SELECT id FROM identity.users WHERE token = 927002), 'fixture-feedback-2', 'zorvath feedback 2', TIMESTAMPTZ '2026-01-06 10:00:00+00', NULL, NULL),
+  (927003, NULL, 'fixture-feedback-3', 'zorvath feedback 3', TIMESTAMPTZ '2026-01-04 10:00:00+00', NULL, NULL),
+  (927004, (SELECT id FROM identity.users WHERE token = 927015), 'fixture-feedback-4', 'zorvath feedback 4', TIMESTAMPTZ '2026-01-03 10:00:00+00', NULL, NULL),
+  (927005, (SELECT id FROM identity.users WHERE token = 927016), 'fixture-feedback-5', 'zorvath feedback 5', TIMESTAMPTZ '2026-01-01 10:00:00+00', TIMESTAMPTZ '2026-01-10 10:00:00+00', (SELECT id FROM identity.users WHERE token = 927013)),
+  (927006, (SELECT id FROM identity.users WHERE token = 927003), 'fixture-feedback-6', 'zorvath feedback 6', TIMESTAMPTZ '2026-01-02 10:00:00+00', TIMESTAMPTZ '2026-01-12 10:00:00+00', (SELECT id FROM identity.users WHERE token = 927013)),
+  (927007, (SELECT id FROM identity.users WHERE token = 927003), 'fixture-feedback-7', 'zorvath feedback 7', TIMESTAMPTZ '2026-01-08 10:00:00+00', TIMESTAMPTZ '2026-01-12 10:00:00+00', (SELECT id FROM identity.users WHERE token = 927013)),
+  (927008, (SELECT id FROM identity.users WHERE token = 927003), 'fixture-feedback-8', 'zorvath feedback 8', TIMESTAMPTZ '2026-01-09 10:00:00+00', TIMESTAMPTZ '2026-01-11 10:00:00+00', (SELECT id FROM identity.users WHERE token = 927013));

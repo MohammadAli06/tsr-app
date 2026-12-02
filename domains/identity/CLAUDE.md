@@ -90,8 +90,9 @@ tools/identity-contract.sh parity          # the same file on PHP (parity stack 
 tools/contract-deletion.sh test|parity     # the deletion and debug-token Hurl files
 ```
 
-## Published views (rule 2; migration `PublishedViews`, read-only to the API role)
+## Published views (rule 2; migrations `PublishedViews` and `PublishCompletedDeletions`, read-only to the API role)
 
 | View | Columns | Known readers |
 |---|---|---|
 | `v_users` | id, token, email, created_on, has_firebase_link | membership (`v_members`); email filters and token to id in classes reports, platform (access log: email) |
+| `v_completed_deletions` | token (distinct; the tokens of completed account deletions) | platform (feedback review: a sender whose deletion is complete reads "Former member") |

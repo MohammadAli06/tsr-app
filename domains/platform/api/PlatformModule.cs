@@ -7,6 +7,8 @@ using Npgsql;
 using Tsr.Platform.Api.Domain;
 using Tsr.Platform.Api.Features.AdminAccessLog;
 using Tsr.Platform.Api.Features.AdminAccessLogDownload;
+using Tsr.Platform.Api.Features.AdminFeedbackList;
+using Tsr.Platform.Api.Features.AdminFeedbackMark;
 using Tsr.Platform.Api.Features.AppVersion;
 using Tsr.Platform.Api.Features.GeoCities;
 using Tsr.Platform.Api.Features.GeoCountries;
@@ -76,6 +78,8 @@ public static class PlatformModule
         routes.MapGeoCities();
         routes.MapAdminAccessLog();
         routes.MapAdminAccessLogDownload();
+        routes.MapAdminFeedbackList();
+        routes.MapAdminFeedbackMark();
         return routes;
     }
 }

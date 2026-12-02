@@ -255,6 +255,90 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+  /admin/feedback:
+    get:
+      operationId: listAdminFeedback
+      summary: One page of the feedback review queue
+      description: |
+        Permission feedback:review (403 "You do not have permission to do that"). Unhandled items first, newest sent first, then handled items, newest handled first (ties: newer item first).
+        page and pageSize are read as PHP reads an integer (the numeric prefix of the last value; junk is 0): page is at least 1, pageSize 1 to 100, 50 when absent, an empty value is 1.
+        counts cover the whole queue. At most 120 calls an hour per reviewer (429 "Too many requests. Please wait a while and try again."). A database failure is 500 "Something went wrong. Try again.".
+        Slice: features/admin-feedback-list/AdminFeedbackList.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: page, in: query, required: false, schema: {type: string}}
+        - {name: pageSize, in: query, required: false, schema: {type: string}}
+      responses:
+        "200":
+          description: The page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackReviewPage"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
+  /admin/feedback/{id}/handle:
+    post:
+      operationId: handleAdminFeedback
+      summary: Mark a feedback item handled
+      description: |
+        Permission feedback:review (403). A malformed id (not 1 to 18 ASCII digits, or 0) is 404 "Feedback item not found" before anything is recorded; a well-formed id of no item is 404 after the admin audit row and
+        the count. Handle and unhandle share a limit of 120 calls an hour per reviewer (429). Repeating a mark changes nothing and answers the item as it is.
+        Slice: features/admin-feedback-mark/AdminFeedbackMark.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackItemAnswer"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
+  /admin/feedback/{id}/unhandle:
+    post:
+      operationId: unhandleAdminFeedback
+      summary: Mark a feedback item unhandled
+      description: The same checks, limit and answers as handle; clears handledAt and handledBy.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackItemAnswer"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     memberToken:
@@ -416,6 +500,45 @@ components:
       type: string
       minLength: 1
       maxLength: 2000
+    FeedbackReviewItem:
+      type: object
+      required: [id, text, createdAt, isHandled, handledAt, handledBy, sender]
+      properties:
+        id: {type: integer, minimum: 1}
+        text: {type: string, description: "The message, HTML-decoded as PHP's text cast does."}
+        createdAt: {type: string, description: "UTC, yyyy-MM-ddTHH:mm:ss, no zone", examples: ["2026-01-06T10:00:00"]}
+        isHandled: {type: boolean}
+        handledAt: {type: [string, "null"], description: "UTC, as createdAt"}
+        handledBy: {type: [integer, "null"], description: "The reviewer's users.id (not a member number)"}
+        sender:
+          type: object
+          required: [name, token]
+          description: 'A former member (no user, no member number, a blank name or a completed account deletion) reads {name: "Former member", token: null}.'
+          properties:
+            name: {type: string}
+            token: {type: [integer, "null"]}
+    FeedbackReviewPage:
+      type: object
+      required: [items, counts, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedbackReviewItem"
+        counts:
+          type: object
+          required: [unhandled, handled]
+          properties:
+            unhandled: {type: integer}
+            handled: {type: integer}
+        page: {type: integer, minimum: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 100}
+    FeedbackItemAnswer:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: "#/components/schemas/FeedbackReviewItem"
     Problem:
       type: object
       required: [detail]

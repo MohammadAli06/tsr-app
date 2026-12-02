@@ -194,6 +194,9 @@ GET,/admin/donors,membership,create,built
 GET,/admin/donors/download,membership,create,built
 GET,/admin/access-log,platform,create,built
 GET,/admin/access-log/download,platform,create,built
+GET,/admin/feedback,platform,member,built
+POST,/admin/feedback/{id}/handle,platform,member,built
+POST,/admin/feedback/{id}/unhandle,platform,member,built
 GET,/admin/deletion-requests,identity,create,built
 POST,/admin/deletion-requests,identity,create,built
 POST,/admin/deletion-requests/{request_id}/hold,identity,create,built

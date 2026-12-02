@@ -12,7 +12,7 @@ Every platform operation is built (`api/Planned.cs` is gone).
 |---|---|---|
 | `health` | `GET /health` | built; process is up, does not check the DB |
 | `submit-feedback` | `POST /feedback` | built; mirrors the PHP route in tsr-account |
-| review feedback (issue 891) | not designed | `feedback:review:all` exists in the catalog; no slice yet |
+| `admin-feedback-list`, `admin-feedback-mark` | `GET /admin/feedback`, `POST /admin/feedback/{id}/handle` and `/unhandle` | built (issue 168); `feedback:review`; mirrors PHP `feedback_admin.php`; shared reads and rules `api/domain/FeedbackReview.cs` |
 | `app-version` | `GET /app-version` | built; public; reads a JSON file, fails open; same answers as PHP |
 | `release-notes` | `GET /release-notes` | built; public; same file and rules |
 | `geo-countries`, `geo-postal`, `geo-cities` | `GET /geo/countries`, `POST /geo/postal`, `POST /geo/cities` | built; signed in, rate limited |
@@ -24,7 +24,7 @@ Every platform operation is built (`api/Planned.cs` is gone).
 ## What it owns
 
 - Tables `feedback`, `geo_countries`, `geo_postal_codes`, `geo_cities`, `lookups` (the 7 class request lists, 72 options, seeded from PHP), in schema `platform` (`api/PlatformContext.cs`; migrations in `api/Migrations/`).
-- Permissions `feedback:create:self`, `feedback:review:all` (seeded by access's first migration; the catalog itself belongs to `access`).
+- Permissions `feedback:create:self`, `feedback:review:all` (seeded by access's first migration; the catalog itself belongs to `access`). `feedback:review` also counts for the Manage tab (`PermissionsSnapshot.AdminModulePermissions`, PHP does not have it).
 - As platform tables with no domain: `outbox`, `outbound_messages`, `admin_access_log` (PHP's `schema_migrations` is not ported: EF's history tables replace it). `outbox` holds domain events and is written inside the caller's transaction by `shared/api/Outbox.cs`; `outbound_messages` is the delivery queue (push, WhatsApp, search), its `payload` JSON kept as text.
 - `genders` and `languages` are their own tables here, not rows of `lookups`: other tables store their ids, so a straight copy is simpler (design decision 5).
 - The geo tables hold public GeoNames data (CC BY 4.0), never member data; the dev seed holds a small synthetic set (`db/synthetic/geo-fixtures.sql`, shared with the PHP parity stack). The full GeoNames loader is not built.
@@ -83,7 +83,7 @@ A download route calls `ReportExport.TryGetFormat` (and passes `ReportExport.For
 
 ## Dependencies
 
-`access`, `membership`, `identity` (`PlatformModule.Dependencies`). `access`: feedback (`Permissions.CanAsync(caller, "feedback:create", AccessTarget.None, ct)`; an action has no scope) and the access log (`audit-log:read`). `membership` and `identity` are read through their views only, by the access log (`membership.v_members` for the name, `identity.v_users` for the email). The app-version, release-notes and geo slices check no permission (PHP does not either: geo is open to any signed-in member). The caller comes from `identity`'s middleware through `HttpContext.GetCaller()`; that is shared plumbing, not a dependency.
+`access`, `membership`, `identity` (`PlatformModule.Dependencies`). `access`: feedback (`Permissions.CanAsync(caller, "feedback:create", AccessTarget.None, ct)`; an action has no scope) the access log (`audit-log:read`) and the feedback review (`feedback:review`). `membership` and `identity` are read through their views only: by the access log (`membership.v_members` for the name, `identity.v_users` for the email) and by the feedback review (`membership.v_members` for the sender, `identity.v_completed_deletions` for a completed deletion). The app-version, release-notes and geo slices check no permission (PHP does not either: geo is open to any signed-in member). The caller comes from `identity`'s middleware through `HttpContext.GetCaller()`; that is shared plumbing, not a dependency.
 
 ## Where things are
 
@@ -99,6 +99,7 @@ A download route calls `ReportExport.TryGetFormat` (and passes `ReportExport.For
 | App version and release notes rules (the catalog file) | `api/domain/AppCatalog.cs`, `AppCatalogSource.cs` |
 | Geo rules (body, fields, postal tries, LIKE, entities, rate limit) | `api/domain/Geo*.cs`, `PhpText.cs` |
 | Report downloads (xlsx, PDF) | `api/ReportExport.cs`, `api/domain/ReportXlsx.cs`, `ReportHtml.cs`, `GotenbergRenderer.cs` |
+| The feedback review (list and marks; limits, order, former members) | `api/domain/FeedbackReview.cs`, `api/features/admin-feedback-list/`, `api/features/admin-feedback-mark/`; tests `db/tests/FeedbackReviewTests.cs`, `spec/tests/feedback-review.hurl` (run by `tools/contract-edge.sh`) |
 | Rules shared by slices | `api/domain/` (`ClientId`, `FeedbackText`) |
 | The feedback screen (Flutter) | `app/lib/features/submit_feedback/` |
 | Background notes (the access log) | `docs/specs/initial-build/lane-small-notes.md` |
