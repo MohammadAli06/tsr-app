@@ -127,3 +127,9 @@ tools/contract-grants.sh test              # the grant and class access routes (
 | `access.class_access_rule_revoked` | ruleId, token, revokedBy | POST /admin/class-access/rules/{id}/revoke |
 
 Consumed: none. A write drops the member's cached answers (`Permissions.Forget`) before it answers with their refreshed view; the class access version is not stored (the member's role id and a fingerprint of their live rule ids).
+
+## Published views (rule 2; migration `PublishLinkBlockers`, read-only to the API role)
+
+| View | Columns | Known readers |
+|---|---|---|
+| `v_link_blockers` | token, user_id, source: one row per `class_access_rules.token` (by token, user_id null) and per `user_permissions.user_id` (by id, token null). A revoked grant or rule counts: PHP refuses the link on any row | classes (the extra-student link, issue 169) |

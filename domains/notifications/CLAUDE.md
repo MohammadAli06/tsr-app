@@ -132,3 +132,9 @@ tools/contract-calendar.sh test|parity        # spec/tests/calendar-*.hurl
 ```
 
 Other tests: `api/domain/FcmPushSender*.Tests.cs`, `ScheduleDue.Tests.cs` (DST, a zone that does not exist).
+
+## Published views (rule 2; migration `PublishLinkBlockers`, read-only to the API role)
+
+| View | Columns | Known readers |
+|---|---|---|
+| `v_link_blockers` | token, user_id, source: one row per `user_devices.token` (by token, user_id null) and per `member_event_settings.user_id` (by id, token null). Any row counts | classes (the extra-student link, issue 169) |

@@ -30,6 +30,7 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
   integers; the one foreign key (`syllabus` to `class_levels`) stays inside the schema. A session's day (`conducted_on`) and the class dates are `date`.
 - `classes.city` and `classes.country` (the columns access rules match) use the ICU collation `public.geo_ci_ai` (case and accent insensitive, as MariaDB's
   was), declared by platform's migration. Every other text column is `citext` with a length CHECK.
+- `class_events` and `class_events_registration` (migration `ClassEvents`): PHP's event tables, with PHP's columns and no extra index. Nothing here writes `class_events`; the only writer of `class_events_registration` is the extra-student link's move (issue 169, part 4). Classes reads and writes them itself, so they have no view. The link reads the event's name for its label.
 
 ## Dependencies
 

@@ -90,10 +90,11 @@ tools/identity-contract.sh parity          # the same file on PHP (parity stack 
 tools/contract-deletion.sh test|parity     # the deletion and debug-token Hurl files
 ```
 
-## Published views (rule 2; migrations `PublishedViews`, `PublishCompletedDeletions` and `PublishTokenAliases`, read-only to the API role)
+## Published views (rule 2; migrations `PublishedViews`, `PublishCompletedDeletions`, `PublishTokenAliases` and `PublishLinkBlockers`, read-only to the API role)
 
 | View | Columns | Known readers |
 |---|---|---|
 | `v_users` | id, token, email, created_on, has_firebase_link, has_signed_in (`lastlogin` is set) | membership (`v_members`); email filters and token to id in classes reports, platform (access log: email) |
 | `v_completed_deletions` | token (distinct; the tokens of completed account deletions) | platform (feedback review: a sender whose deletion is complete reads "Former member") |
 | `v_token_aliases` | old_token, member_token | classes (from issue 169 part 3: an old number's member); `has_signed_in` of `v_users` is read there too |
+| `v_link_blockers` | token, user_id (null), source (`account_deletion_requests.token`, citext; a request of any status, completed or cancelled included; migration `PublishLinkBlockers`) | classes (the extra-student link, issue 169: a row for the extra student blocks the link) |

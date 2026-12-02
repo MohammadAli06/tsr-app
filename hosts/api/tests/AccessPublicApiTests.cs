@@ -70,6 +70,7 @@ public sealed class AccessPublicApiTests
         "TYPE IClassScopes",
         "TYPE LinkAndDesktopAppPermissions",
         "TYPE Permissions",
+        "TYPE PublishLinkBlockers",
         "TYPE Reach",
         "TYPE SearchReach",
         "TYPE SearchReportPermission",

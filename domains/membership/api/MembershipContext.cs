@@ -28,12 +28,15 @@ internal sealed class MembershipContext(DbContextOptions<MembershipContext> opti
 
     public DbSet<UserGuardian> UserGuardians => Set<UserGuardian>();
 
+    public DbSet<Student> Students => Set<Student>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureProfiles(modelBuilder);
         ConfigureRegistrations(modelBuilder);
         ConfigureInterests(modelBuilder);
         ConfigureGuardians(modelBuilder);
+        modelBuilder.Entity<Student>(student => student.Property(s => s.CreatedAt).HasDefaultValueSql("now()"));
     }
 
     private static void ConfigureProfiles(ModelBuilder modelBuilder)
@@ -338,4 +341,18 @@ internal sealed class UserGuardian
     public int? RevokedBy { get; set; }
 
     public DateTimeOffset? RevokedAt { get; set; }
+}
+
+/// <summary>A student (PHP <c>students</c>): one row per token. Nothing here writes it: the extra-student link reads it as a blocker, and the data move copies it.</summary>
+internal sealed class Student
+{
+    public int Id { get; set; }
+
+    public int TokenNo { get; set; }
+
+    public DateOnly? JoinedOn { get; set; }
+
+    public int? ReviewedBy { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
 }

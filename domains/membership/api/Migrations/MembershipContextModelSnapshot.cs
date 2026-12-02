@@ -431,6 +431,38 @@ namespace Tsr.Membership.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Membership.Api.Student", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly?>("JoinedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("joined_on");
+
+                    b.Property<int?>("ReviewedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<int>("TokenNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("token_no");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("students", "membership");
+                });
+
             modelBuilder.Entity("Tsr.Membership.Api.StudentInterest", b =>
                 {
                     b.Property<int>("Id")

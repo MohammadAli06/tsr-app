@@ -218,3 +218,35 @@ internal sealed class QuizState
 
     public DateTimeOffset UpdatedAt { get; set; }
 }
+
+/// <summary>A member's registration for the old quiz competition (PHP <c>quiz_registrations</c>). <c>UserId</c> is read as an identity user id, as PHP's link reads it.</summary>
+internal sealed class QuizRegistration
+{
+    public int Id { get; set; }
+
+    public int? CampaignId { get; set; }
+
+    public int? UserId { get; set; }
+
+    public DateTimeOffset? RegistrationDate { get; set; }
+
+    public DateTimeOffset? ResponseDate { get; set; }
+
+    public int? Score { get; set; }
+}
+
+/// <summary>An answer in the old quiz competition (PHP <c>quiz_responses</c>), not the spot quiz's <c>spot_quiz_responses</c>. <c>UserId</c> is read as an identity user id.</summary>
+internal sealed class QuizResponse
+{
+    public int Id { get; set; }
+
+    public int? QuizId { get; set; }
+
+    public int? UserId { get; set; }
+
+    public int? QuestionId { get; set; }
+
+    public int? Answer { get; set; }
+
+    public int? Score { get; set; }
+}

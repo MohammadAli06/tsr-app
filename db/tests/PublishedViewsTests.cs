@@ -8,7 +8,7 @@ public sealed class PublishedViewsTests
     public static readonly string[] Views =
     [
         "identity.v_users", "identity.v_completed_deletions", "identity.v_token_aliases", "membership.v_members", "membership.v_registrations", "membership.v_guardian_links",
-        "classes.v_classes", "classes.v_enrolments", "classes.v_class_schedules", "classes.v_class_levels", "classes.v_teachers", "classes.v_guides","assessment.v_quiz_results", "assessment.v_quizzes", "assessment.v_standard_mcqs", "assessment.v_class_mcq_copies", "content.v_quran", "content.v_published_articles", "platform.v_genders",
+        "classes.v_classes", "classes.v_enrolments", "classes.v_class_schedules", "classes.v_class_levels", "classes.v_teachers", "classes.v_guides","assessment.v_quiz_results", "assessment.v_quizzes", "assessment.v_quiz_takings", "identity.v_link_blockers", "membership.v_link_blockers", "access.v_link_blockers", "notifications.v_link_blockers", "platform.v_link_blockers", "assessment.v_link_blockers", "assessment.v_standard_mcqs", "assessment.v_class_mcq_copies", "content.v_quran", "content.v_published_articles", "platform.v_genders",
     ];
 
     [TestCaseSource(nameof(Views))]

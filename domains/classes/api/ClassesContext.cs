@@ -54,6 +54,10 @@ internal sealed class ClassesContext(DbContextOptions<ClassesContext> options) :
 
     public DbSet<Guide> Guides => Set<Guide>();
 
+    public DbSet<ClassEvent> ClassEvents => Set<ClassEvent>();
+
+    public DbSet<ClassEventRegistration> ClassEventRegistrations => Set<ClassEventRegistration>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureClasses(modelBuilder);
@@ -62,6 +66,7 @@ internal sealed class ClassesContext(DbContextOptions<ClassesContext> options) :
         ConfigureEnrolment(modelBuilder);
         ConfigureTeachers(modelBuilder);
         ConfigureTeaching(modelBuilder);
+        ConfigureEvents(modelBuilder);
     }
 
     private static void ConfigureClasses(ModelBuilder modelBuilder)
@@ -260,6 +265,25 @@ internal sealed class ClassesContext(DbContextOptions<ClassesContext> options) :
             guide.Property(g => g.CreatedAt).HasDefaultValueSql(Now);
             guide.Property(g => g.CreatedBy).HasDefaultValue(0);
             guide.HasIndex(g => new { g.LevelId, g.LanguageId }).IsUnique().HasDatabaseName("IDX_levelid_languageid");
+        });
+    }
+
+    private static void ConfigureEvents(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ClassEvent>(classEvent =>
+        {
+            classEvent.Property(e => e.Name).HasMaxLength(255);
+            classEvent.Property(e => e.DisallowedLevels).HasMaxLength(100);
+            classEvent.Property(e => e.CreatedAt).HasDefaultValueSql(Now);
+        });
+
+        modelBuilder.Entity<ClassEventRegistration>(registration =>
+        {
+            registration.ToTable("class_events_registration");
+            registration.Property(r => r.Name).HasMaxLength(255);
+            registration.Property(r => r.Status).HasMaxLength(1).HasDefaultValue("A");
+            registration.Property(r => r.CompletionDetails).HasMaxLength(3000);
+            registration.Property(r => r.CreatedAt).HasDefaultValueSql(Now);
         });
     }
 }

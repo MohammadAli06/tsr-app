@@ -2,7 +2,7 @@
 # load  = the target must be empty (or --truncate); merge = a table the EF migrations seed: seed rows are kept, source rows
 #         that are not there are added, and the ones that differ are counted.
 # The domain files in sql/ do the loading; this list drives the export and the emptiness check. A table listed here that no
-# domain file loads is reported as NOT LOADED. Not listed on purpose: the 15 leave-behind tables, class_access,
+# domain file loads is reported as NOT LOADED. Not listed on purpose: the 10 leave-behind tables, class_access,
 # calendar_table, the geo_* tables (loaded from GeoNames by tools/geonames/load.php), and content.articles / access.roles
 # (PostgreSQL only).
 users identity.users load
@@ -20,6 +20,7 @@ student_interests membership.student_interests load
 class_registrations membership.class_registrations load
 class_registrations_languages membership.class_registrations_languages load
 user_guardians membership.user_guardians load
+students membership.students load
 genders platform.genders load
 languages platform.languages load
 lookups platform.lookups merge
@@ -28,6 +29,8 @@ feedback platform.feedback load
 outbound_messages platform.outbound_messages load
 holy_quran content.holy_quran load
 class_levels classes.class_levels load
+class_events classes.class_events load
+class_events_registration classes.class_events_registration load
 tags classes.tags load
 topics classes.topics load
 teachers classes.teachers load
@@ -50,6 +53,8 @@ spot_quizzes assessment.spot_quizzes load
 spot_quiz_questions assessment.spot_quiz_questions load
 spot_quiz_responses assessment.spot_quiz_responses load
 spot_quiz_submissions assessment.spot_quiz_submissions load
+quiz_registrations assessment.quiz_registrations load
+quiz_responses assessment.quiz_responses load
 notifications notifications.notifications load
 user_notifications notifications.user_notifications load
 user_devices notifications.user_devices load

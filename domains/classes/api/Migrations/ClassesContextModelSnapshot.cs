@@ -154,6 +154,163 @@ namespace Tsr.Classes.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Classes.Api.ClassEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<string>("DisallowedLevels")
+                        .HasMaxLength(100)
+                        .HasColumnType("citext")
+                        .HasColumnName("disallowed_levels");
+
+                    b.Property<DateTimeOffset>("EndDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_date");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("RegistrationEndDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registration_end_date");
+
+                    b.Property<DateTimeOffset>("RegistrationStartDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registration_start_date");
+
+                    b.Property<DateTimeOffset>("StartDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_date");
+
+                    b.Property<int?>("Total")
+                        .HasColumnType("integer")
+                        .HasColumnName("total");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("class_events", "classes", t =>
+                        {
+                            t.HasCheckConstraint("ck_class_events_disallowed_levels_length", "char_length(\"disallowed_levels\") <= 100");
+
+                            t.HasCheckConstraint("ck_class_events_name_length", "char_length(\"name\") <= 255");
+                        });
+                });
+
+            modelBuilder.Entity("Tsr.Classes.Api.ClassEventRegistration", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClassEventId")
+                        .HasColumnType("integer")
+                        .HasColumnName("class_event_id");
+
+                    b.Property<int>("ClassId")
+                        .HasColumnType("integer")
+                        .HasColumnName("class_id");
+
+                    b.Property<int?>("Completed")
+                        .HasColumnType("integer")
+                        .HasColumnName("completed");
+
+                    b.Property<string>("CompletionDetails")
+                        .HasMaxLength(3000)
+                        .HasColumnType("citext")
+                        .HasColumnName("completion_details");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int?>("DeletedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<DateTimeOffset?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<int?>("ModifiedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(255)
+                        .HasColumnType("citext")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1)
+                        .HasColumnType("citext")
+                        .HasDefaultValue("A")
+                        .HasColumnName("status");
+
+                    b.Property<int?>("Token")
+                        .HasColumnType("integer")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("class_events_registration", "classes", t =>
+                        {
+                            t.HasCheckConstraint("ck_class_events_registration_completion_details_length", "char_length(\"completion_details\") <= 3000");
+
+                            t.HasCheckConstraint("ck_class_events_registration_name_length", "char_length(\"name\") <= 255");
+
+                            t.HasCheckConstraint("ck_class_events_registration_status_length", "char_length(\"status\") <= 1");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Classes.Api.ClassLevel", b =>
                 {
                     b.Property<int>("Id")
