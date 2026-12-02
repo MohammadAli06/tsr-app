@@ -111,13 +111,11 @@ public sealed class LinkPreviewTests
         Assert.That(await LinkKit.SnapshotAsync(), Is.EqualTo(before));
     }
 
-    // Until issue 170 fills the reach: they pass the gate, are logged and counted, then get PHP's answer for an operator whose reach covers nothing.
-    [TestCase(3)]
-    [TestCase(4)]
-    [TestCase(5)]
-    public async Task A_holder_of_the_gender_or_assigned_reach_is_logged_counted_and_refused_as_forbidden(int role)
+    // TC-LINK-R1-01: a coordinator with no live assigned class has an empty reach: they pass the gate, are logged and counted, then get PHP's answer for an operator whose reach covers nothing.
+    [Test]
+    public async Task A_coordinator_with_no_class_is_logged_counted_and_refused_as_forbidden()
     {
-        await LinkKit.CallerAsync(Operator, role);
+        await LinkKit.CallerAsync(Operator, 5);
         await LinkKit.EnrolAsync(LinkKit.ClassA, LinkKit.Extra);
         var before = await LinkKit.SnapshotAsync();
 
@@ -457,14 +455,23 @@ public sealed class LinkPreviewTests
         Assert.That(thirtyFirst.Body, Is.EqualTo("""{"detail":"Too many lookups. Please wait a while and try again."}"""));
     }
 
-    [Test]
-    public async Task The_preview_runs_on_a_pool_of_one()
+    // TC-LINK-R3-01: the coordinator's reach and the preview need one connection at a time.
+    [TestCase(1)]
+    [TestCase(5)]
+    public async Task The_preview_runs_on_a_pool_of_one(int role)
     {
         using var pooled = new MembershipTestKit(services => services.AddSingleton<NpgsqlDataSource>(OnePooledConnection));
         await LinkKit.EnrolAsync(LinkKit.ClassA, LinkKit.Extra);
         await LinkKit.EnrolAsync(LinkKit.ClassA, LinkKit.Member);
+        await LinkKit.SetGenderAsync(LinkKit.Extra, "1");
+        await LinkKit.CallerAsync(Operator, role);
+        if (role == 5)
+        {
+            await LinkKit.SetCityAsync(LinkKit.ClassA, "LkCity");
+            await LinkKit.AddCoordinatorRuleAsync(1, Operator, 1, "LkCity");
+        }
 
-        var reply = await pooled.SendAsync(LinkKit.Admin, HttpMethod.Get, LinkKit.Path(LinkKit.Extra, LinkKit.Member));
+        var reply = await pooled.SendAsync(Operator, HttpMethod.Get, LinkKit.Path(LinkKit.Extra, LinkKit.Member));
 
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
         Assert.That(reply.Json!["conflicts"]!.AsArray(), Has.Count.EqualTo(1));

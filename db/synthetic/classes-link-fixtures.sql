@@ -7,19 +7,21 @@
  * The link limits one operator to 30 previews and links an hour, so the files spread their calls over ten super admins (about ten each).
  *
  *   902601 to 902610  super admins (role 1)        902611 gents admin (role 3)    902612 ladies admin (role 4)    902613 coordinator (role 5, assigned class 9811)    902614 a member with no link permission
+ *                     902617 a coordinator of both genders (role 5, assigned classes 9811 gents and 9813 ladies)
  *   902615 teacher of the gents classes            902616 teacher of the ladies class 9813
  *   classes: 9811 gents, city LkCity   9812 gents   9813 ladies   9814 gents, CLOSED   9815 gents   9816 gents (taught by the extra student 902659)
  *   members (real): 902621 holds nothing that clashes (class 9815, a transfer, one notification)   902622 and 902623 and 902624 clash with an extra student in every kind   902625 ladies   902626 no gender
- *                   902627 two accounts hold the number   902631 902632 902633 targets of the PHP-only reach cases
+ *                   902627 two accounts hold the number   902631 902632 902633 targets of the reach cases
  *   extra students that are LINKED (the holdings comparison): 902641 to 902621 (no clash, every kind moves)   902642 to 902622 (a clash of each kind, kept: membership member, attendance extra, registration member,
  *                   event extra, quiz member)   902643 to 902623 (the other choice for each)   902644 ladies, to the ladies member 902625   902645 in a ladies and a gents class, to the member without a gender 902626
  *   extra students that are NOT linked: 902651 (clashes of each kind with 902624: the preview's shape)   902652 holds a guardian link (blocker)   902653 gents class, for the ladies member   902654 ladies class,
  *                   for a gents member   902655 a plain extra student (as the member asked for)   902656 has signed in   902657 has a real email   902658 has a sign-in identity   902659 teaches class 9816
- *   PHP-only reach cases (the new API refuses a narrower reach until issue 170): 902661 and 902662 gents in 9811, 902663 ladies in 9813, 902664 gents in 9812
+ *   the reach cases (issue 170): 902661 and 902662 gents in 9811 (both linked), 902663 ladies in 9813 (linked), 902664 gents in 9812, 902665 no gender in 9811, 902666 gents with only a REMOVED row in 9811,
+ *                   902667 ladies with a current row in the gents class 9811
  *   902691 is a retired number: an alias to the member 902621
  */
 DELETE FROM platform.outbox WHERE event_type = 'classes.student_linked' AND (payload->>'fromToken')::int BETWEEN 902600 AND 902699;
-DELETE FROM platform.admin_access_log WHERE token BETWEEN 902601 AND 902616;
+DELETE FROM platform.admin_access_log WHERE token BETWEEN 902601 AND 902617;
 DELETE FROM classes.class_audit_log WHERE class_id BETWEEN 9811 AND 9829;
 DELETE FROM identity.token_aliases WHERE old_token BETWEEN 902600 AND 902699;
 DELETE FROM notifications.user_notifications WHERE user_token BETWEEN 902600 AND 902699;
@@ -37,8 +39,8 @@ DELETE FROM classes.class_attendance WHERE token BETWEEN 902600 AND 902699 OR se
 DELETE FROM classes.class_sessions WHERE class_id BETWEEN 9811 AND 9829;
 DELETE FROM classes.class_students WHERE token_no BETWEEN 902600 AND 902699 OR class_id BETWEEN 9811 AND 9829;
 DELETE FROM classes.classes WHERE id BETWEEN 9811 AND 9829;
-DELETE FROM access.class_access_rule_conditions WHERE rule_id = 982051;
-DELETE FROM access.class_access_rules WHERE id = 982051;
+DELETE FROM access.class_access_rule_conditions WHERE rule_id IN (982051, 982052, 982053);
+DELETE FROM access.class_access_rules WHERE id IN (982051, 982052, 982053);
 
 DELETE FROM access.user_roles WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 902641 AND 902699);
 DELETE FROM membership.member_profiles WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 902641 AND 902699);
@@ -49,7 +51,7 @@ SELECT v.token, v.email FROM (VALUES
   (902601, 'lk.902601@example.invalid'), (902602, 'lk.902602@example.invalid'), (902603, 'lk.902603@example.invalid'), (902604, 'lk.902604@example.invalid'), (902605, 'lk.902605@example.invalid'),
   (902606, 'lk.902606@example.invalid'), (902607, 'lk.902607@example.invalid'), (902608, 'lk.902608@example.invalid'), (902609, 'lk.902609@example.invalid'), (902610, 'lk.902610@example.invalid'),
   (902611, 'lk.902611@example.invalid'), (902612, 'lk.902612@example.invalid'), (902613, 'lk.902613@example.invalid'), (902614, 'lk.902614@example.invalid'), (902615, 'lk.902615@example.invalid'),
-  (902616, 'lk.902616@example.invalid'),
+  (902616, 'lk.902616@example.invalid'), (902617, 'lk.902617@example.invalid'),
   (902621, 'lk.902621@example.invalid'), (902622, 'lk.902622@example.invalid'), (902623, 'lk.902623@example.invalid'), (902624, 'lk.902624@example.invalid'), (902625, 'lk.902625@example.invalid'),
   (902626, 'lk.902626@example.invalid'), (902627, 'lk.902627@example.invalid'), (902627, 'lk.902627.b@example.invalid'),
   (902631, 'lk.902631@example.invalid'), (902632, 'lk.902632@example.invalid'), (902633, 'lk.902633@example.invalid')
@@ -61,26 +63,30 @@ INSERT INTO identity.users (token, email, firebase_uid, lastlogin) VALUES
   (902641, '902641@thestrongrope.com', NULL, NULL), (902642, '902642@thestrongrope.com', NULL, NULL), (902643, '902643@thestrongrope.com', NULL, NULL), (902644, '902644@thestrongrope.com', NULL, NULL), (902645, '902645@thestrongrope.com', NULL, NULL),
   (902651, '902651@thestrongrope.com', NULL, NULL), (902652, '902652@thestrongrope.com', NULL, NULL), (902653, '902653@thestrongrope.com', NULL, NULL), (902654, '902654@thestrongrope.com', NULL, NULL), (902655, '902655@thestrongrope.com', NULL, NULL),
   (902656, '902656@thestrongrope.com', NULL, TIMESTAMPTZ '2025-10-01 10:00:00+00'), (902657, 'lk.902657@example.invalid', NULL, NULL), (902658, '902658@thestrongrope.com', 'lk-uid-902658', NULL), (902659, '902659@thestrongrope.com', NULL, NULL),
-  (902661, '902661@thestrongrope.com', NULL, NULL), (902662, '902662@thestrongrope.com', NULL, NULL), (902663, '902663@thestrongrope.com', NULL, NULL), (902664, '902664@thestrongrope.com', NULL, NULL);
+  (902661, '902661@thestrongrope.com', NULL, NULL), (902662, '902662@thestrongrope.com', NULL, NULL), (902663, '902663@thestrongrope.com', NULL, NULL), (902664, '902664@thestrongrope.com', NULL, NULL),
+  (902665, '902665@thestrongrope.com', NULL, NULL), (902666, '902666@thestrongrope.com', NULL, NULL), (902667, '902667@thestrongrope.com', NULL, NULL);
 
 UPDATE identity.users SET createdon = TIMESTAMPTZ '2025-01-15 10:00:00+00' WHERE token BETWEEN 902601 AND 902699;
 
 INSERT INTO membership.member_profiles (user_id, name, gender, mobile, city, country)
 SELECT u.id, 'Lk Member ' || u.token,
-  CASE WHEN u.token IN (902612, 902625, 902633, 902616, 902644, 902654, 902663) THEN '2' WHEN u.token = 902626 THEN NULL ELSE '1' END,
+  CASE WHEN u.token IN (902612, 902625, 902633, 902616, 902644, 902654, 902663, 902667) THEN '2' WHEN u.token IN (902626, 902665) THEN NULL ELSE '1' END,
   CASE WHEN u.token >= 902641 THEN '' ELSE '+91000026' || right(u.token::text, 4) END,
   CASE WHEN u.token BETWEEN 902621 AND 902627 THEN 'Pune' ELSE NULL END,
   CASE WHEN u.token BETWEEN 902621 AND 902627 THEN 'India' ELSE NULL END
 FROM identity.users u WHERE u.token BETWEEN 902601 AND 902699
 ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, gender = excluded.gender, mobile = excluded.mobile, city = excluded.city, country = excluded.country;
 
-DELETE FROM access.user_roles WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 902601 AND 902616);
+DELETE FROM access.user_roles WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 902601 AND 902617);
 INSERT INTO access.user_roles (user_id, roleid)
 SELECT u.id, CASE WHEN u.token <= 902610 THEN 1 WHEN u.token = 902611 THEN 3 WHEN u.token = 902612 THEN 4 ELSE 5 END
-FROM identity.users u WHERE u.token BETWEEN 902601 AND 902613;
+FROM identity.users u WHERE u.token BETWEEN 902601 AND 902613 OR u.token = 902617;
 
 INSERT INTO access.class_access_rules (id, token, gender, note, created_at) VALUES (982051, 902613, 1, 'Lk gents classes of LkCity', now());
 INSERT INTO access.class_access_rule_conditions (rule_id, field, negate, value) VALUES (982051, 'city', false, 'LkCity');
+INSERT INTO access.class_access_rules (id, token, gender, note, created_at) VALUES
+  (982052, 902617, 1, 'Lk coord2 gents of LkCity', now()), (982053, 902617, 2, 'Lk coord2 ladies of LkOther', now());
+INSERT INTO access.class_access_rule_conditions (rule_id, field, negate, value) VALUES (982052, 'city', false, 'LkCity'), (982053, 'city', false, 'LkOther');
 
 INSERT INTO classes.classes (id, code, language_id, link, name, class_level_id, started_on, teacher, gender, format, city, country, location, status, created_by) VALUES
   (9811, 'LK-G-811', 1, 'lklnk9811', 'Lk Class One', 3, DATE '2025-09-01', 902615, 1, 'Offline', 'LkCity', 'India', 'Lk Hall', 'A', 902601),
@@ -121,7 +127,10 @@ INSERT INTO classes.class_students (id, class_id, token_no, joined_on, mcq_admin
   (982571, 9811, 902661, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
   (982572, 9811, 902662, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
   (982573, 9813, 902663, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
-  (982574, 9812, 902664, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A');
+  (982574, 9812, 902664, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982575, 9811, 902665, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982576, 9811, 902666, DATE '2025-09-01', 0, TIMESTAMPTZ '2025-10-01 00:00:00+00', 'Lk left', 902601, 'I'),
+  (982577, 9811, 902667, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A');
 UPDATE classes.class_students SET created_at = joined_on + TIME '08:00' AT TIME ZONE 'UTC' WHERE class_id BETWEEN 9811 AND 9829;
 
 INSERT INTO classes.class_sessions (id, class_id, teacher, conducted_on, conducted, duration, created_by, created_at) VALUES

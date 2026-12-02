@@ -1,7 +1,7 @@
 # GET and POST /admin/extra-students/{token}/link/{member_token} contract (issue 169, LINK-R1 to R17 and Q1): the preview and the link of an extra student to the member they really are, for a super admin. Runs against any implementation.
 # Variables: base_url and auth_<alias>. LINK fixtures (db/synthetic/classes-link-fixtures.sql, reset by tools/classes-contract.sh: every link here removes an extra student, so every run starts from a full reset). The header of that file maps
 # every token. Ten super admins (lk_op1 to lk_op10) share the calls because one operator may preview and link 30 times an hour; no operator makes more than 10 here. lk_plain holds no link permission.
-# The gents admin, the ladies admin and the coordinator are in extra-student-link-new-api.hurl (the new API refuses them until issue 170) and extra-student-link-php-only.hurl (PHP links within their reach).
+# The gents admin (lk_gadmin 902611), the ladies admin (lk_ladmin 902612) and the coordinators (lk_coord 902613, assigned class 9811; lk_coord2 902617, assigned 9811 and 9813) are in section 13 (issue 170); none makes more than 11 calls.
 # After the run tools/classes-contract.sh prints what each linked member holds (build/<side>/link-holdings.txt): the two sides are compared by diffing those files (LINK-Q1).
 # Not seen over HTTP: the 30 an hour limit (LINK-R18: it would need 31 calls by one operator and a restart between runs; db/tests), more than 500 conflicts or resolutions (LINK-R10, db/tests), a failure in the middle of the move
 # (LINK-R13), an extra student who signs in between the preview and the link (LINK-R11), the search index (LINK-R16) and the quiz sheet import (LINK-R14 second half).
@@ -700,3 +700,229 @@ HTTP 200
 jsonpath "$.can.link" == true
 jsonpath "$.students[?(@.token==902651)].extraStudent" == true
 jsonpath "$.students[?(@.token==902624)].extraStudent" == false
+
+# 13. The narrower reaches (issue 170, LINK-R19 to R27): the gents admin, the ladies admin and the coordinators preview and link within their reach, and what is outside it reads as a person who does not exist.
+# Fixtures: gents extra students 902661 and 902662 in class 9811, 902664 in 9812, 902665 with no gender in 9811, 902666 with only a removed row in 9811; ladies extra students 902663 in 9813 and 902667 in the gents class 9811;
+# members 902631 and 902632 (gents), 902633 and 902625 (ladies), 902626 (no gender). Refusals and previews first, then the three links, then the checks after them. Calls: lk_gadmin 9, lk_ladmin 4, lk_coord 6, lk_coord2 5, lk_op10 3.
+
+# 13.1 A body that is not a list is refused first, before the reach
+POST {{base_url}}/admin/extra-students/902661/link/902631
+Authorization: {{auth_lk_gadmin}}
+{"resolutions": "not a list"}
+HTTP 422
+[Asserts]
+jsonpath "$.code" == "invalid_resolutions"
+
+# 13.2 The extra student is outside the reach: the answer of a number that is not an extra student (the ladies admin, a gents extra student; the link is 409)
+GET {{base_url}}/admin/extra-students/902661/link/902631
+Authorization: {{auth_lk_ladmin}}
+HTTP 404
+[Asserts]
+jsonpath "$.detail" == "This student is not an extra student"
+jsonpath "$.code" == "not_extra_student"
+
+POST {{base_url}}/admin/extra-students/902661/link/902631
+Authorization: {{auth_lk_ladmin}}
+{"resolutions": []}
+HTTP 409
+[Asserts]
+jsonpath "$.detail" == "This student is not an extra student"
+jsonpath "$.code" == "not_extra_student"
+
+GET {{base_url}}/admin/extra-students/902663/link/902633
+Authorization: {{auth_lk_gadmin}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "not_extra_student"
+
+# the coordinator: a class that is not assigned to them (9812), and a student whose only row in 9811 is removed
+GET {{base_url}}/admin/extra-students/902664/link/902631
+Authorization: {{auth_lk_coord}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "not_extra_student"
+
+GET {{base_url}}/admin/extra-students/902666/link/902631
+Authorization: {{auth_lk_coord}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "not_extra_student"
+
+# 13.3 An extra student with no gender: refused to the gents admin and the coordinator, allowed to a super admin
+GET {{base_url}}/admin/extra-students/902665/link/902631
+Authorization: {{auth_lk_gadmin}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "not_extra_student"
+
+GET {{base_url}}/admin/extra-students/902665/link/902631
+Authorization: {{auth_lk_coord}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "not_extra_student"
+
+GET {{base_url}}/admin/extra-students/902665/link/902631
+Authorization: {{auth_lk_op10}}
+HTTP 200
+
+# 13.4 The member is outside the reach (a ladies member, a member with no gender, a ladies extra student): the answer of a member who does not exist
+GET {{base_url}}/admin/extra-students/902661/link/902625
+Authorization: {{auth_lk_gadmin}}
+HTTP 404
+[Asserts]
+jsonpath "$.detail" == "No registered member has this token"
+jsonpath "$.code" == "member_not_found"
+
+GET {{base_url}}/admin/extra-students/902661/link/902626
+Authorization: {{auth_lk_gadmin}}
+HTTP 404
+[Asserts]
+jsonpath "$.detail" == "No registered member has this token"
+jsonpath "$.code" == "member_not_found"
+
+GET {{base_url}}/admin/extra-students/902662/link/902625
+Authorization: {{auth_lk_coord}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "member_not_found"
+
+GET {{base_url}}/admin/extra-students/902661/link/902663
+Authorization: {{auth_lk_gadmin}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "member_not_found"
+
+GET {{base_url}}/admin/extra-students/902661/link/902663
+Authorization: {{auth_lk_op10}}
+HTTP 422
+[Asserts]
+jsonpath "$.code" == "member_is_extra_student"
+
+# 13.5 The coordinator: the member's gender must be a gender of their classes and the extra student's own
+GET {{base_url}}/admin/extra-students/902667/link/902633
+Authorization: {{auth_lk_coord}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "member_not_found"
+
+# a coordinator of both genders: each gender to its own
+GET {{base_url}}/admin/extra-students/902663/link/902633
+Authorization: {{auth_lk_coord2}}
+HTTP 200
+
+GET {{base_url}}/admin/extra-students/902661/link/902631
+Authorization: {{auth_lk_coord2}}
+HTTP 200
+
+# a gents extra student to a ladies member: the gender is in their reach but not the extra student's (a super admin gets other_gender)
+GET {{base_url}}/admin/extra-students/902661/link/902625
+Authorization: {{auth_lk_coord2}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "member_not_found"
+
+GET {{base_url}}/admin/extra-students/902661/link/902625
+Authorization: {{auth_lk_op10}}
+HTTP 422
+[Asserts]
+jsonpath "$.code" == "other_gender"
+
+# a ladies extra student in a gents class: inside the reach, then refused by the gender rule
+GET {{base_url}}/admin/extra-students/902667/link/902633
+Authorization: {{auth_lk_coord2}}
+HTTP 422
+[Asserts]
+jsonpath "$.code" == "other_gender"
+
+# 13.6 The gents admin reaches any class of their gender (902664 is in 9812)
+GET {{base_url}}/admin/extra-students/902664/link/902631
+Authorization: {{auth_lk_gadmin}}
+HTTP 200
+
+# 13.7 The links within the reach: the gents admin (preview, link, then the pair is gone), the ladies admin, the coordinator
+GET {{base_url}}/admin/extra-students/902661/link/902631
+Authorization: {{auth_lk_gadmin}}
+HTTP 200
+[Asserts]
+jsonpath "$.member.token" == 902631
+jsonpath "$.extra.token" == 902661
+jsonpath "$.extra.classes" count == 1
+jsonpath "$.extra.classes[0].code" == "LK-G-811"
+jsonpath "$.conflicts" count == 0
+
+POST {{base_url}}/admin/extra-students/902661/link/902631
+Authorization: {{auth_lk_gadmin}}
+{"resolutions": []}
+HTTP 200
+[Asserts]
+jsonpath "$.linked" == true
+jsonpath "$.memberToken" == 902631
+jsonpath "$.classIds" count == 1
+jsonpath "$.classIds[0]" == 9811
+
+GET {{base_url}}/admin/extra-students/902661/link/902631
+Authorization: {{auth_lk_gadmin}}
+HTTP 404
+[Asserts]
+jsonpath "$.code" == "not_extra_student"
+
+GET {{base_url}}/admin/extra-students/902663/link/902633
+Authorization: {{auth_lk_ladmin}}
+HTTP 200
+[Asserts]
+jsonpath "$.member.gender" == 2
+jsonpath "$.extra.classes[0].code" == "LK-L-813"
+
+POST {{base_url}}/admin/extra-students/902663/link/902633
+Authorization: {{auth_lk_ladmin}}
+{"resolutions": []}
+HTTP 200
+[Asserts]
+jsonpath "$.linked" == true
+jsonpath "$.classIds" count == 1
+jsonpath "$.classIds[0]" == 9813
+
+POST {{base_url}}/admin/extra-students/902662/link/902632
+Authorization: {{auth_lk_coord}}
+{"resolutions": []}
+HTTP 200
+[Asserts]
+jsonpath "$.linked" == true
+jsonpath "$.memberToken" == 902632
+jsonpath "$.classIds" count == 1
+jsonpath "$.classIds[0]" == 9811
+
+# 13.8 The manage payload offers the link where the reach covers the class (and after the links the extra students are gone from the roster)
+GET {{base_url}}/classes/9811/manage
+Authorization: {{auth_lk_gadmin}}
+HTTP 200
+[Asserts]
+jsonpath "$.can.link" == true
+jsonpath "$.students[?(@.token==902661)]" not exists
+jsonpath "$.students[?(@.token==902631)].extraStudent" == false
+
+GET {{base_url}}/classes/9813/manage
+Authorization: {{auth_lk_ladmin}}
+HTTP 200
+[Asserts]
+jsonpath "$.can.link" == true
+
+GET {{base_url}}/classes/9811/manage
+Authorization: {{auth_lk_coord}}
+HTTP 200
+[Asserts]
+jsonpath "$.can.link" == true
+
+GET {{base_url}}/classes/9813/manage
+Authorization: {{auth_lk_coord2}}
+HTTP 200
+[Asserts]
+jsonpath "$.can.link" == true
+
+# the update answer carries it too (the class is saved with its current values)
+PUT {{base_url}}/classes/9811
+Authorization: {{auth_lk_gadmin}}
+{"languageId": 1, "startedOn": "2025-09-01", "format": "Offline", "city": "LkCity", "country": "India", "location": "Lk Hall", "teacher": 902615, "schedules": []}
+HTTP 200
+[Asserts]
+jsonpath "$.can.link" == true

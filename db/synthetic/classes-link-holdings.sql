@@ -1,10 +1,10 @@
 /*
  * What each linked member holds after the link contract, for the new API's database (issue 169, LINK-Q1). tools/classes-contract.sh prints it after the Hurl run into build/<side>/link-holdings.txt;
  * tools/parity-php/classes-link-holdings.sql prints the same lines for PHP, so the two files can be diffed. One line per row: the pair, the kind, the row id and the fields that matter (never a time that a run stamps).
- * The pairs are the ones extra-student-link.hurl links: 902641 to 902621, 902642 to 902622, 902643 to 902623, 902644 to 902625, 902645 to 902626.
+ * The pairs are the ones extra-student-link.hurl links: 902641 to 902621, 902642 to 902622, 902643 to 902623, 902644 to 902625, 902645 to 902626, and the three of section 13 (issue 170): 902661 to 902631, 902662 to 902632, 902663 to 902633.
  */
 CREATE TEMP TABLE link_pairs (extra_token int, member_token int);
-INSERT INTO link_pairs VALUES (902641, 902621), (902642, 902622), (902643, 902623), (902644, 902625), (902645, 902626);
+INSERT INTO link_pairs VALUES (902641, 902621), (902642, 902622), (902643, 902623), (902644, 902625), (902645, 902626), (902661, 902631), (902662, 902632), (902663, 902633);
 
 SELECT line FROM (
   SELECT p.extra_token AS ord1, 1 AS ord2, s.id AS ord3,

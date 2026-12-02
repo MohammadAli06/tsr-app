@@ -37,7 +37,7 @@ internal static partial class AdminExtraStudentLinkSlice
 
     internal sealed record StudentLinked(int FromToken, int ToToken, IReadOnlyList<int> ClassIds, int LinkedBy);
 
-    private sealed record Request(int ExtraToken, int MemberToken, int OperatorToken, IReadOnlyList<int> UserIds, IReadOnlyList<Resolution> Resolutions);
+    private sealed record Request(int ExtraToken, int MemberToken, int OperatorToken, IReadOnlyList<int> UserIds, IReadOnlyList<Resolution> Resolutions, LinkReach Reach);
 
     private sealed record Prepared(IResult? Refusal, LinkPerson? Extra);
 
@@ -106,7 +106,8 @@ internal static partial class AdminExtraStudentLinkSlice
             return Problem.Detail(StatusCodes.Status429TooManyRequests, MemberLookup.Throttled);
         }
 
-        if (!LinkReaches.MayLinkIn(await LinkReaches.OfAsync(permissions, caller, ct)))
+        var reach = await LinkReaches.OfAsync(permissions, caller, ct);
+        if (reach is null)
         {
             return MemberLookup.Refusal(StatusCodes.Status403Forbidden, "You do not have permission to do that", "forbidden");
         }
@@ -116,7 +117,7 @@ internal static partial class AdminExtraStudentLinkSlice
             return InvalidResolutionsAnswer();
         }
 
-        var request = new Request(MemberLookup.TokenOf(token), MemberLookup.TokenOf(member_token), caller.Token, [], resolutions);
+        var request = new Request(MemberLookup.TokenOf(token), MemberLookup.TokenOf(member_token), caller.Token, [], resolutions, reach);
         return await TryLinkAsync(source, request, clock, log, ct);
     }
 
@@ -189,7 +190,7 @@ internal static partial class AdminExtraStudentLinkSlice
         await IdentityCommands.LockUsersAsync(tx, request.UserIds, ct);
 
         // Issue 1136 hooks in here: useClaim, before the checks (studentlink.php:234-237).
-        var check = await StudentLink.CheckAsync(tx, request.ExtraToken, request.MemberToken, ct);
+        var check = await StudentLink.CheckAsync(tx, request.Reach, request.ExtraToken, request.MemberToken, ct);
         if (check.Status != LinkStatus.Ok)
         {
             return new Prepared(StudentLink.Refusal(check.Status, isLink: true), null);

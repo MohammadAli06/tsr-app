@@ -68,11 +68,11 @@ internal static class StudentLink
         return new LinkPerson(p.UserId, p.Token, p.Name, p.Email, EnrolmentRules.GenderOf(p.Gender), p.HasFirebaseLink, p.HasSignedIn);
     }
 
-    /// <summary>PHP <c>check</c> (the reach checks are issue 170's): the first rule that fails is the answer. Too many conflicts and changed records are decided by the caller.</summary>
-    public static async Task<LinkCheck> CheckAsync(DbTx tx, int extraToken, int memberToken, CancellationToken ct)
+    /// <summary>PHP <c>check</c>: the first rule that fails is the answer. An extra student or a member outside the operator's reach is refused as one who does not exist. Too many conflicts and changed records are decided by the caller.</summary>
+    public static async Task<LinkCheck> CheckAsync(DbTx tx, LinkReach reach, int extraToken, int memberToken, CancellationToken ct)
     {
         var extra = await PersonAsync(tx, extraToken, ct);
-        if (extra is null || !IsExtra(extra))
+        if (extra is null || !IsExtra(extra) || await ExtraOutsideReachAsync(tx, reach, extra, ct))
         {
             return Refused(LinkStatus.NotExtraStudent);
         }
@@ -88,7 +88,7 @@ internal static class StudentLink
         }
 
         var member = await PersonAsync(tx, memberToken, ct);
-        if (member is null || await IsAliasedAsync(tx, memberToken, ct))
+        if (member is null || await IsAliasedAsync(tx, memberToken, ct) || LinkReaches.MemberOutside(reach, extra.Gender, member.Gender))
         {
             return Refused(LinkStatus.MemberNotFound);
         }
@@ -109,6 +109,41 @@ internal static class StudentLink
         }
 
         return new LinkCheck(LinkStatus.Ok, extra, member);
+    }
+
+    // PHP extraOutsideReach: true when the extra student is outside the reach. No gender is outside every reach but all; a gender reach looks at the gender, a coordinator's at the classes the student is in now.
+    private static async Task<bool> ExtraOutsideReachAsync(DbTx tx, LinkReach reach, LinkPerson extra, CancellationToken ct)
+    {
+        if (reach.All)
+        {
+            return false;
+        }
+
+        if (extra.Gender is not int gender)
+        {
+            return true;
+        }
+
+        if (reach.ClassIds is null)
+        {
+            return !reach.Genders.Contains(gender);
+        }
+
+        return !await IsInAnyClassAsync(tx, extra.Token, reach.ClassIds, ct);
+    }
+
+    // PHP isInAnyClass: a row with removed_at null in one of the classes; the row's status is not read.
+    private static async Task<bool> IsInAnyClassAsync(DbTx tx, int token, IReadOnlyList<int> classIds, CancellationToken ct)
+    {
+        var ids = classIds.ToArray();
+        var rows = await tx.ListAsync(
+            $"""
+                select 1 as "Value" from classes.class_students
+                where token_no = {token} and removed_at is null and class_id = any({ids}) limit 1
+                """,
+            row => row.Int("Value"),
+            ct);
+        return rows.Count > 0;
     }
 
     private static LinkCheck Refused(LinkStatus status) => new(status, null, null);

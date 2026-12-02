@@ -108,6 +108,18 @@ internal static class LinkKit
         return id;
     }
 
+    /// <summary>Sets the profile gender of the person holding the token (null clears it).</summary>
+    public static Task SetGenderAsync(int token, string? gender) => TestDatabase.ExecuteAsync(
+        $"update membership.member_profiles set gender = {MembershipTestKit.Quote(gender)} where user_id = (select id from identity.users where token = {token})");
+
+    /// <summary>A class coordinator's rule (issue 170): it reaches the active classes of the city (set on a class with <see cref="SetCityAsync"/>).</summary>
+    public static Task AddCoordinatorRuleAsync(int ruleId, int token, int gender, string city) => TestDatabase.ExecuteAsync(
+        $"insert into access.class_access_rules (id, token, gender, note) values ({ruleId}, {token}, {gender}, 'link coordinator'); "
+        + $"insert into access.class_access_rule_conditions (rule_id, field, negate, value) values ({ruleId}, 'city', false, {MembershipTestKit.Quote(city)})");
+
+    public static Task SetCityAsync(int classId, string city) => TestDatabase.ExecuteAsync(
+        $"update classes.classes set city = {MembershipTestKit.Quote(city)} where id = {classId}");
+
     public static void AssertCoded(MembershipTestKit.Reply reply, HttpStatusCode status, string detail, string code)
     {
         Assert.That(reply.Status, Is.EqualTo(status), reply.Body);
