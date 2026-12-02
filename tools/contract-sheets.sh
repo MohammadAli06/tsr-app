@@ -2,7 +2,7 @@
 # Run the lane-sheets Hurl contract files (the standard MCQ update and the quiz competition admin: standard-mcq-*.hurl and admin-quiz*.hurl in domains/assessment/spec/tests) against one side.
 # Usage: tools/contract-sheets.sh test|parity [--prepare] [extra hurl args]
 #   test    the new API on the synthetic TEST stack (TSR_STACK=n picks lane n; tools/test-stack.sh up); never the dev stack (real data)
-#   parity  the PHP API on the parity stack (http://127.0.0.1:18091; synthetic data only; set TSR_PARITY_SRC=<tsr-app>/build/parity-php/src for PHP's quiz_reset migration)
+#   parity  the PHP API on the parity stack (http://127.0.0.1:18091; synthetic data only; the quiz_reset migration is read from the tsr-account checkout, TSR_ACCOUNT_DIR)
 #   --prepare  load the fixtures, mint the tokens and stop
 # Loads ONLY this lane's members (tokens 923001 to 923008: db/synthetic/sheets-fixtures.sql, tools/parity-php/sheets-fixtures.sql) and writes <vars folder>/sheets.vars (auth_sheets_<alias>=Bearer ...).
 # Neither side has Google credentials and no request goes to Google: PHP answers "not configured" from its own code and the new API likewise.
@@ -20,6 +20,8 @@ cd "$ROOT"
 . tools/stack-env.sh
 # shellcheck disable=SC1091
 . tools/parity-lock.sh
+# shellcheck disable=SC1091
+. tools/parity-php/db.sh
 
 PREPARE_ONLY=0
 if [ "${1:-}" = "--prepare" ]; then
@@ -41,7 +43,7 @@ MEMBERS=(
 )
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
-php_sql() { parity exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" tsr_synth'; }
+php_sql() { parity_db; }
 test_sql() { docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr > /dev/null; }
 
 case "$SIDE" in
@@ -55,7 +57,7 @@ case "$SIDE" in
   parity)
     parity_lock
     # PHP's reference seed can lag its migrations; PHP's own idempotent migration brings the catalog level (quiz:reset:all).
-    php_sql < "${TSR_PARITY_SRC:-build/parity-php/src}"/migrations/2026_10_22_quiz_reset_permission.sql
+    php_sql < "${TSR_ACCOUNT_DIR:-$HOME/Projects/tsr-account}"/migrations/2026_10_22_quiz_reset_permission.sql
     php_sql < tools/parity-php/sheets-fixtures.sql
     KEPT=()
     for f in "${FILES[@]}"; do case "$f" in *-new-api.hurl) ;; *) KEPT+=("$f") ;; esac; done

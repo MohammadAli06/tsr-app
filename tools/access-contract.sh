@@ -19,17 +19,19 @@ cd "$ROOT"
 . tools/stack-env.sh
 # shellcheck disable=SC1091
 . tools/parity-lock.sh
+# shellcheck disable=SC1091
+. tools/parity-php/db.sh
 
 FIXTURES="domains/access/spec/tests/fixtures.vars"
 # The end of the super admin's permission list differs between the sides: each side adds its own file below (*-new-api.hurl or *-php-only.hurl).
 FILES=(domains/access/spec/tests/me-permission.hurl domains/access/spec/tests/me-permissions.hurl domains/access/spec/tests/user-permissions.hurl)
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
-php_sql() { parity exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" tsr_synth -N -B'; }
+php_sql() { parity_db -N -B; }
 
 parity_fixtures() {
   # PHP's reference seed can lag its migrations; PHP's own idempotent migration brings the catalog level.
-  php_sql < "${TSR_PARITY_SRC:-build/parity-php/src}"/migrations/2026_10_22_quiz_reset_permission.sql
+  php_sql < "${TSR_ACCOUNT_DIR:-$HOME/Projects/tsr-account}"/migrations/2026_10_22_quiz_reset_permission.sql
   php_sql <<'SQL'
 INSERT INTO users (token, email, roleid, provider, createdon)
 SELECT v.token, v.email, 0, 'firebase', NOW() FROM (

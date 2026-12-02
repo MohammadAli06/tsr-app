@@ -18,6 +18,8 @@ cd "$ROOT"
 . tools/stack-env.sh
 # shellcheck disable=SC1091
 . tools/parity-lock.sh
+# shellcheck disable=SC1091
+. tools/parity-php/db.sh
 
 PREPARE_ONLY=0
 if [ "${1:-}" = "--prepare" ]; then
@@ -30,7 +32,7 @@ TOKENS=(925001 925002 925003 925004 925005 925006 925007 925008 925009 925010 92
   925041 925042 925043 925044 925045 925046 925047 925048 925049 925050 925051 925052 925053 925054)
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
-php_sql() { parity exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" tsr_synth'; }
+php_sql() { parity_db; }
 test_sql() { docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr > /dev/null; }
 
 case "$SIDE" in

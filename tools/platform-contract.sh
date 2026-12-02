@@ -24,6 +24,8 @@ cd "$ROOT"
 . tools/stack-env.sh
 # shellcheck disable=SC1091
 . tools/parity-lock.sh
+# shellcheck disable=SC1091
+. tools/parity-php/db.sh
 
 FIXTURES="db/synthetic/geo-fixtures.sql"
 FILES=()
@@ -34,7 +36,7 @@ done
 MEMBER="member.ladies@example.invalid"
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
-php_sql() { parity exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" tsr_synth'; }
+php_sql() { parity_db; }
 
 dev_fixtures() {
   { echo "set search_path = platform, public;"; cat "$FIXTURES"; } |

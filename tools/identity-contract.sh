@@ -17,6 +17,8 @@ cd "$ROOT"
 . tools/stack-env.sh
 # shellcheck disable=SC1091
 . tools/parity-lock.sh
+# shellcheck disable=SC1091
+. tools/parity-php/db.sh
 
 FIXTURES="domains/identity/spec/tests/fixtures.vars"
 FILE="domains/identity/spec/tests/link-account.hurl"
@@ -30,7 +32,7 @@ dev_fixtures() {
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
 
 parity_fixtures() {
-  parity exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" tsr_synth' <<'SQL'
+  parity_db <<'SQL'
 INSERT INTO users (token, email, roleid, provider, createdon)
 SELECT v.token, v.email, 0, 'firebase', NOW() FROM (
   SELECT 900001 AS token, 'member.gents@example.invalid' AS email UNION ALL
