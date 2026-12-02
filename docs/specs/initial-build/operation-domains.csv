@@ -131,6 +131,8 @@ GET,/reports/mcq-adherence/{class_id},assessment,reports-mcq-adherence-class,?,?
 GET,/reports/mcq-adherence/{class_id}/download,assessment,reports-mcq-adherence-class-download,?,?,L
 GET,/reports/active-teachers,classes,reports-active-teachers,?,?,L
 GET,/reports/active-teachers/download,classes,reports-active-teachers-download,?,?,L
+GET,/reports/student-matrix,classes,reports-student-matrix,?,?,L
+GET,/reports/student-matrix/download,classes,reports-student-matrix-download,?,?,L
 GET,/reports/quran-leaderboard,content,reports-quran-leaderboard,?,?,L
 GET,/reports/this-week,classes,reports-this-week,?,?,M
 GET,/reports/this-week/class/{class_id},classes,reports-this-week-class,?,?,M

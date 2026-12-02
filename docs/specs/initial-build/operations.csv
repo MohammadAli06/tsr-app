@@ -139,6 +139,8 @@ GET,/reports/mcq-adherence/{class_id},classes,create,built
 GET,/reports/mcq-adherence/{class_id}/download,classes,create,built
 GET,/reports/active-teachers,classes,create,built
 GET,/reports/active-teachers/download,classes,create,built
+GET,/reports/student-matrix,classes,create,built
+GET,/reports/student-matrix/download,classes,create,built
 GET,/reports/quran-leaderboard,classes,create,built
 GET,/reports/this-week,classes,create,built
 GET,/reports/this-week/class/{class_id},classes,create,built

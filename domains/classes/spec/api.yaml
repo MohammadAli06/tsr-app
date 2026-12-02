@@ -1668,6 +1668,50 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "422": {$ref: "#/components/responses/Problem"}
         "503": {$ref: "#/components/responses/Problem"}
+  /reports/student-matrix:
+    get:
+      operationId: reportStudentMatrix
+      summary: The Student Matrix, one row per brother per Abuzar or Salman class in the caller's reach
+      description: |
+        reports:read with no target (403), then months 3, 6 or 12 (default 12; anything else, and any months[] key, is 422 "months must be 3, 6 or 12"). The reach is PHP's managedReach: every class, the caller's gender's classes, or the assigned classes, the union; no gender parameter. A reach with no class answers 200 with no rows. Answers {from, to, months, rows[{token (string), name, level, class, teacher|null, attendance|null, mcqAttempted|null, mcqScore|null, conduction|null, teaches|null}]}, by level, class code (natural order) and name (byte order); every percentage a whole number. More than 20000 rows, or a load that fails, is 500 "The Student Matrix could not be loaded. Try again." Slice: features/report-student-matrix/ReportStudentMatrix.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: months, in: query, required: false, schema: {type: string, enum: ["3", "6", "12"]}}
+      responses:
+        "200":
+          description: The body described above
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        "500": {$ref: "#/components/responses/Problem"}
+  /reports/student-matrix/download:
+    get:
+      operationId: reportStudentMatrixDownload
+      summary: The Student Matrix as an xlsx or PDF file
+      description: |
+        format must be xlsx or pdf (422, checked before the sign-in), then reports:read (403), then months as GET /reports/student-matrix (422). The same rows as the screen, columns Token, Name, Level, Class, Teacher, Attendance %, MCQs attempted %, MCQ score %, Teaches, Conduction %; a blank is an empty cell. Named Student-matrix-<from>-to-<to>. A load that fails is 500 and no file; a PDF that cannot be rendered is 503. Slice: features/report-student-matrix-download/ReportStudentMatrixDownload.cs.
+      security:
+        - memberToken: []
+      parameters:
+        - {name: format, in: query, required: true, schema: {type: string, enum: [xlsx, pdf]}}
+        - {name: months, in: query, required: false, schema: {type: string, enum: ["3", "6", "12"]}}
+      responses:
+        "200":
+          description: The file (attachment)
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "422": {$ref: "#/components/responses/Problem"}
+        "500": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
   /reports/class-sessions/{class_id}/download:
     get:
       operationId: reportClassSessionHistoryDownload

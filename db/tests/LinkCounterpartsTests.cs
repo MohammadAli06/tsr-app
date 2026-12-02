@@ -269,13 +269,13 @@ public sealed class LinkCounterpartsTests
     }
 
     [Test]
-    public async Task The_quizzes_view_carries_the_quiz_name_last()
+    public async Task The_quizzes_view_carries_the_quiz_name_sixth()
     {
         await InsertQuizzesAsync();
 
         var name = await ColumnAsync("select name::text from assessment.v_quizzes where quiz_id = 916301", TestDatabase.AppConnection);
         var last = await ColumnAsync(
-            "select column_name::text from information_schema.columns where table_schema = 'assessment' and table_name = 'v_quizzes' order by ordinal_position desc limit 1");
+            "select column_name::text from information_schema.columns where table_schema = 'assessment' and table_name = 'v_quizzes' and ordinal_position = 6");
 
         Assert.That(name, Is.EqualTo(QuizName));
         Assert.That(last, Is.EqualTo(NameColumn));

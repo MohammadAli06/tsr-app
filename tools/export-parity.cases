@@ -43,3 +43,8 @@ r2_coord /reports/mcq-adherence/98104/download?format=xlsx&gender=2
 r2_super /reports/quran-leaderboard/download?format=xlsx&from=2019-03-01&to=2019-03-31&level=ABUZAR --filter B:R2 --ignore E
 r2_super /reports/quran-leaderboard/download?format=xlsx&from=2019-03-01&to=2019-03-01 --filter B:R2 --ignore E
 r2_ladmin /reports/quran-leaderboard/download?format=xlsx&from=2019-03-01&to=2019-03-31&gender=2 --filter B:R2 --ignore E
+# matrix lane (tools/contract-matrix.sh parity --prepare and test --prepare; dates are relative to today in IST): the coordinator's rows tie (two teacher accounts, two member accounts), hence --unordered; the super administrator only for MX-G-6, which has no tie (--filter compares in order)
+mx_coord /reports/student-matrix/download?format=xlsx&months=3 --unordered
+mx_coord /reports/student-matrix/download?format=xlsx&months=12 --unordered
+mx_empty /reports/student-matrix/download?format=xlsx&months=6
+mx_super /reports/student-matrix/download?format=xlsx --filter D:MX-G-6
