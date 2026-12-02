@@ -10,6 +10,17 @@ namespace Tsr.Membership.Api;
 public static class MembershipCommands
 {
     /// <summary>
+    /// The lock every write to one child's guardian links takes first (PHP: <c>UPDATE users SET roleid = roleid</c> on the child, guardians.php withChildLock). Taken by a caller that must not run beside
+    /// such a write (the extra-student link, which checks that no guardian link exists and then deletes the account). Held until the caller's transaction ends. Callers lock several users lowest id first.
+    /// </summary>
+    public static async Task LockGuardianLinksAsync(DbTx tx, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId);
+        await GuardianLock.TakeAsync(tx, userId, ct);
+    }
+
+    /// <summary>
     /// PHP <c>writeEnrolment</c>'s first step: a member who has no class request at all gets an Accepted one naming the class they were placed in. A member who has any row
     /// (whatever its status) is left alone. Run inside the caller's transaction.
     /// </summary>

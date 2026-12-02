@@ -55,6 +55,7 @@ Each takes the caller's `DbTx` and runs on its transaction; one that is already 
 | `CreateProfileAsync(tx, token, name, gender, mobile, clock, ct)`: the profile of a member just created by identity's `CreateMemberAsync` | `classes` (bulk add) | `db/tests/BulkAddTests.cs` |
 | `MoveRegistrationsAsync(tx, fromToken, toToken, dropFromClassIds, dropToClassIds, ct)`: deletes the losing side's class requests, moves the rest | `classes` (the extra-student link) | `db/tests/LinkCommandsTests.cs` |
 | `RemoveProfileAsync(tx, userId, ct)`: deletes a user's profile | `classes` (the extra-student link) | `db/tests/LinkCommandsTests.cs` |
+| `LockGuardianLinksAsync(tx, userId, ct)`: takes the guardian lock (class 3001) of a user as the child, until the transaction ends; lowest id first | `classes` (the extra-student link) | `db/tests/LinkRaceTests.cs` |
 
 ## Rules for this domain
 

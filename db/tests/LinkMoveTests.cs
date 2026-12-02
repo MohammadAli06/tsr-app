@@ -223,6 +223,82 @@ public sealed class LinkMoveTests
         Assert.That(await CountAsync("classes.student_transfers", $"token_no = {x}"), Is.Zero);
     }
 
+    // TC-LINK-R7-01, the other side of each of the five kinds: the extra student's membership, attendance and quiz are kept; the member's registration and event are.
+    [Test]
+    public async Task A_link_keeps_the_other_side_of_each_conflict_when_so_chosen()
+    {
+        var p = await SeedFullPairAsync();
+        var (x, m) = (LinkKit.Extra, LinkKit.Member);
+        var flipped = Resolutions(
+            ("membership", LinkKit.ClassA, "extra"), ("attendance", p.Session1, "extra"), ("registration", LinkKit.ClassA, "member"), ("event", p.Event1, "member"), ("quiz", Quiz1, "extra"));
+
+        var reply = await LinkAsync(x, m, flipped);
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(await CountAsync("classes.class_students", $"token_no = {m} and class_id = {LinkKit.ClassA} and joined_on = date '2026-01-01'"), Is.EqualTo(1), "membership: the extra's row is kept");
+        Assert.That(await CountAsync("classes.class_students", $"token_no = {m}"), Is.EqualTo(3));
+        Assert.That(await CountAsync("classes.class_attendance", $"token = {m} and session_id = {p.Session1} and extra_student = 0 and present = 1 and recitation = 2"), Is.EqualTo(1), "attendance: the extra's row is kept");
+        Assert.That(await CountAsync("classes.class_attendance", $"token = {m} and session_id = {p.Session1} and extra_student = 0"), Is.EqualTo(1), "attendance: the member's row is gone");
+        Assert.That(await CountAsync("membership.class_registrations", $"token = {m} and for_classid = {LinkKit.ClassA} and status = 'Accepted'"), Is.EqualTo(1), "registration: the member's row is kept");
+        Assert.That(await CountAsync("membership.class_registrations", $"token = {m}"), Is.EqualTo(2), "registration: the extra's clashing row is gone, the other moved");
+        Assert.That(await CountAsync("classes.class_events_registration", $"token = {m} and class_event_id = {p.Event1} and deleted_at is null and completed = 0"), Is.EqualTo(1), "event: the member's live row is kept");
+        Assert.That(await CountAsync("classes.class_events_registration", $"token = {m} and class_event_id = {p.Event1} and deleted_at is null and completed = 1"), Is.Zero, "event: the extra's live row is gone");
+        Assert.That(await CountAsync("assessment.spot_quiz_submissions", $"token = {m} and spot_quiz_id = {Quiz1}"), Is.EqualTo(1), "quiz: the extra's submission is kept");
+        Assert.That(await CountAsync("assessment.spot_quiz_responses", $"token = {m} and spot_quiz_id = {Quiz1}"), Is.Zero, "quiz: the member's response is gone");
+    }
+
+    // TC-LINK-R8-01: a name-list row (extra_student = 1) holds a position in its token column, so a clash on its session never deletes or moves it, whichever side loses.
+    [TestCase("member")]
+    [TestCase("extra")]
+    public async Task A_name_list_row_in_a_session_in_conflict_survives_the_link(string keep)
+    {
+        var p = await SeedFullPairAsync();
+        var (x, m) = (LinkKit.Extra, LinkKit.Member);
+        await TestDatabase.ExecuteAsync(
+            "insert into classes.class_attendance (session_id, token, extra_student, name, present, recitation) values "
+            + $"({p.Session1}, {x}, 1, 'Name List X', 1, 0), ({p.Session1}, {m}, 1, 'Name List M', 1, 0)");
+        var nameList = await TestDatabase.ScalarAsync<string>(
+            "select string_agg(t::text, ' | ' order by t::text) from classes.class_attendance t where extra_student = 1", TestDatabase.OwnerConnection);
+        var resolutions = Resolutions(
+            ("membership", LinkKit.ClassA, keep), ("attendance", p.Session1, keep), ("registration", LinkKit.ClassA, keep), ("event", p.Event1, keep), ("quiz", Quiz1, keep));
+
+        var reply = await LinkAsync(x, m, resolutions);
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(
+            await TestDatabase.ScalarAsync<string>("select string_agg(t::text, ' | ' order by t::text) from classes.class_attendance t where extra_student = 1", TestDatabase.OwnerConnection),
+            Is.EqualTo(nameList));
+    }
+
+    // The columns that hold a member number or a user id, read from the catalog by this repository's naming. The ones that name who ACTED (created_by, linked_by, ...) are not matched by the naming; identity.token_aliases keeps the retired number on purpose.
+    // Columns that name who ACTED, not who the record is about: the link never rewrites them (a conductor, a notifier's teacher, the admin access log's caller).
+    private static readonly string[] ActorColumns = ["classes.class_sessions.teacher", "notifications.notifier_sent_messages.teacher_token", "platform.admin_access_log.token", "platform.admin_access_log.user_id"];
+
+    private static async Task<List<string>> MemberColumnsAsync()
+    {
+        var found = new List<string>();
+        await using var connection = new NpgsqlConnection(TestDatabase.OwnerConnection);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            """
+            select c.table_schema || '.' || c.table_name || '.' || c.column_name
+            from information_schema.columns c join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
+            where t.table_type = 'BASE TABLE' and c.table_schema in ('identity', 'access', 'platform', 'membership', 'classes', 'assessment', 'notifications')
+              and c.data_type in ('integer', 'bigint', 'smallint')
+              and (c.column_name in ('token', 'token_no', 'user_id', 'userid', 'user_token', 'teacher') or c.column_name like '%\_token' or c.column_name like '%token%')
+              and (c.table_schema || '.' || c.table_name) <> 'identity.token_aliases'
+            order by 1
+            """,
+            connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            found.Add(reader.GetString(0));
+        }
+
+        return found;
+    }
+
     // TC-LINK-R7-02 and TC-LINK-R8-01
     [Test]
     public async Task No_row_of_the_old_number_or_id_is_left_and_the_inbox_goes_and_name_list_rows_stay()
@@ -235,18 +311,18 @@ public sealed class LinkMoveTests
         var reply = await LinkAsync(x, m, FullResolutions(p));
 
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
-        (string Table, string Where)[] left =
-        [
-            ("identity.users", $"token = {x} or id = {extraId}"), ("membership.member_profiles", $"user_id = {extraId}"), ("access.user_roles", $"user_id = {extraId}"),
-            ("membership.class_registrations", $"token = {x}"), ("classes.class_students", $"token_no = {x}"), ("classes.class_attendance", $"token = {x} and extra_student = 0"),
-            ("classes.class_events_registration", $"token = {x}"), ("classes.student_transfers", $"token_no = {x}"), ("assessment.spot_quiz_submissions", $"token = {x}"),
-            ("assessment.spot_quiz_responses", $"token = {x}"), ("notifications.user_notifications", $"user_token = {x}"),
-        ];
-        foreach (var (table, where) in left)
+        var columns = await MemberColumnsAsync();
+        Assert.That(columns, Does.Contain("classes.class_students.token_no").And.Contain("membership.member_profiles.user_id").And.Contain("access.user_roles.user_id"), "the catalog search finds the known columns");
+        foreach (var name in columns.Where(c => !ActorColumns.Contains(c)))
         {
-            Assert.That(await CountAsync(table, where), Is.Zero, table);
+            var column = name[(name.LastIndexOf('.') + 1)..];
+            var table = name[..name.LastIndexOf('.')];
+            var value = column is "user_id" or "userid" ? extraId : x;
+            var filter = name == "classes.class_attendance.token" ? " and extra_student = 0" : string.Empty;
+            Assert.That(await CountAsync(table, $"{column} = {value}{filter}"), Is.Zero, $"{name} still holds the retired number or id");
         }
 
+        Assert.That(await CountAsync("identity.users", $"id = {extraId}"), Is.Zero, "identity.users.id");
         Assert.That(await CountAsync("notifications.user_notifications", $"user_token = {m}"), Is.EqualTo(1), "the member's own inbox stays");
         Assert.That(await TestDatabase.ScalarAsync<string>($"select t::text from classes.class_attendance t where extra_student = 1", TestDatabase.OwnerConnection), Is.EqualTo(nameList));
         Assert.That(await CountAsync("identity.token_aliases", $"old_token = {x}"), Is.EqualTo(1));
@@ -403,22 +479,6 @@ public sealed class LinkMoveTests
         Assert.That(await CountAsync("identity.token_aliases", "true"), Is.Zero);
         Assert.That(await CountAsync("classes.class_audit_log", "true"), Is.Zero);
         Assert.That(await CountAsync("platform.outbox", "event_type = 'classes.student_linked'"), Is.Zero);
-    }
-
-    // TC-LINK-R13-02
-    [Test]
-    public async Task Two_links_of_one_extra_student_at_once_link_once()
-    {
-        await LinkKit.AddMemberAsync(Member2, "Second Member", "1");
-        await LinkKit.EnrolAsync(LinkKit.ClassA, LinkKit.Extra);
-
-        var both = await Task.WhenAll(LinkAsync(LinkKit.Extra, LinkKit.Member, Resolutions()), LinkAsync(LinkKit.Extra, Member2, Resolutions()));
-
-        Assert.That(both.Select(r => r.Status).Order(), Is.EqualTo(new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }), string.Join(" / ", both.Select(r => r.Body)));
-        var winner = both.Single(r => r.Status == HttpStatusCode.OK).Json!["memberToken"]!.GetValue<int>();
-        Assert.That(await CountAsync("classes.class_students", $"token_no = {winner}"), Is.EqualTo(1));
-        Assert.That(await CountAsync("classes.class_students", $"token_no = {LinkKit.Extra}"), Is.Zero);
-        Assert.That(await CountAsync("identity.token_aliases", $"old_token = {LinkKit.Extra}"), Is.EqualTo(1));
     }
 
     // TC-LINK-R13-03

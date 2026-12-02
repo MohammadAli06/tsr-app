@@ -17,4 +17,15 @@ public static class AccessCommands
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId);
         await tx.ExecuteAsync($"delete from access.user_roles where user_id = {userId}", ct);
     }
+
+    /// <summary>
+    /// The lock every write to one member's grants, role or class access rules takes first (PHP: <c>UPDATE users SET roleid = roleid</c>). Taken by a caller that must not run beside such a write
+    /// (the extra-student link, which checks that no grant exists and then deletes the account). Held until the caller's transaction ends; waits at most five seconds. Callers lock several members lowest number first.
+    /// </summary>
+    public static async Task LockMemberAsync(DbTx tx, int token, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(token);
+        await Domain.MemberLock.TakeAsync(tx, token, ct);
+    }
 }

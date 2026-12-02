@@ -134,7 +134,7 @@ internal static partial class AdminExtraStudentLinkSlice
             LogLinked(log, outcome.ClassIds.Count);
             return Results.Json(new LinkDone(true, request.MemberToken, outcome.ClassIds), ClassesJson.Answers.LinkDone);
         }
-        catch (Exception e) when (e is DbException or InvalidOperationException)
+        catch (Exception e) when (e is DbException or InvalidOperationException or ArgumentException)
         {
             LogFailed(log, e.GetType().Name);
             return Problem.Detail(StatusCodes.Status500InternalServerError, "Nothing was changed");
@@ -168,7 +168,20 @@ internal static partial class AdminExtraStudentLinkSlice
     private static async Task<Prepared> PrepareAsync(DbTx tx, Request request, CancellationToken ct)
     {
         await tx.ExecuteAsync($"set local lock_timeout = '5s'", ct);
-        foreach (var token in new[] { request.ExtraToken, request.MemberToken }.Where(t => t > 0).Distinct().Order())
+        var tokens = new[] { request.ExtraToken, request.MemberToken }.Where(t => t > 0).Distinct().Order().ToList();
+
+        // One fixed order, lowest number first within each lock: the writers of each domain's records (access, then membership's guardian links, then classes' enrolments), then the row locks.
+        foreach (var token in tokens)
+        {
+            await AccessCommands.LockMemberAsync(tx, token, ct);
+        }
+
+        foreach (var userId in request.UserIds.Order())
+        {
+            await MembershipCommands.LockGuardianLinksAsync(tx, userId, ct);
+        }
+
+        foreach (var token in tokens)
         {
             await MemberLock.TakeAsync(tx, token, ct);
         }
