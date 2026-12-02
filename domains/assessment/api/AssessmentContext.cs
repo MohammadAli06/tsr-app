@@ -31,6 +31,10 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
 
     public DbSet<QuizState> QuizStates => Set<QuizState>();
 
+    public DbSet<QuizRegistration> QuizRegistrations => Set<QuizRegistration>();
+
+    public DbSet<QuizResponse> QuizResponses => Set<QuizResponse>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureSpotQuizzes(modelBuilder);
@@ -46,6 +50,21 @@ internal sealed class AssessmentContext(DbContextOptions<AssessmentContext> opti
         });
 
         modelBuilder.Entity<QuizCampaign>(campaign => campaign.Property(c => c.Name).HasMaxLength(300));
+
+        // PHP's names (no snake case): the columns the extra-student link reads as identity user ids keep 'userid'.
+        modelBuilder.Entity<QuizRegistration>(registration =>
+        {
+            registration.Property(r => r.CampaignId).HasColumnName("campaignid");
+            registration.Property(r => r.UserId).HasColumnName("userid");
+            registration.Property(r => r.Score).HasDefaultValue(0);
+        });
+
+        modelBuilder.Entity<QuizResponse>(response =>
+        {
+            response.Property(r => r.QuizId).HasColumnName("quizid");
+            response.Property(r => r.UserId).HasColumnName("userid");
+            response.Property(r => r.QuestionId).HasColumnName("questionid");
+        });
     }
 
     private static void ConfigureSpotQuizzes(ModelBuilder modelBuilder)

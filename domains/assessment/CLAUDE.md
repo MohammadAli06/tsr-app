@@ -17,7 +17,7 @@ One folder per route under `api/features/`; each slice's header comment names it
 
 Not verified against a real service: the Google client. The sheet routes are proven up to the Google boundary (Hurl on PHP and the new API, database tests with a fake Sheets client; `docs/specs/initial-build/test-sheets-notes.md`).
 
-Tables (8): `spot_quizzes`, `spot_quiz_questions`, `spot_quiz_submissions`, `spot_quiz_responses`, `standard_mcqs`, `standard_mcq_questions`, `quiz_campaigns` (migration `Initial`), `quiz_state` (migration `QuizState`). Names, keys and indexes follow PHP's. A class, level, language, topic or member is a plain integer (another domain's row); PHP declared no foreign key between these tables. `spot_quiz_questions.is_arabic` (a `bit(1)`) is `boolean`; the tinyint flags are `smallint`.
+Tables (10): `spot_quizzes`, `spot_quiz_questions`, `spot_quiz_submissions`, `spot_quiz_responses`, `standard_mcqs`, `standard_mcq_questions`, `quiz_campaigns` (migration `Initial`), `quiz_state` (migration `QuizState`), `quiz_registrations` and `quiz_responses` (migration `QuizCompetitionHistory`: PHP's old quiz competition, not `spot_quiz_responses`). Nothing here writes the last two: the extra-student link reads them as blockers (by identity user id, `userid`), and the data move copies them. Names, keys and indexes follow PHP's. A class, level, language, topic or member is a plain integer (another domain's row); PHP declared no foreign key between these tables. `spot_quiz_questions.is_arabic` (a `bit(1)`) is `boolean`; the tinyint flags are `smallint`.
 
 ## Dependencies
 
@@ -88,7 +88,9 @@ Consumed: none.
 
 | View | Columns | Known readers |
 |---|---|---|
-| `v_quizzes` | quiz_id, class_id, topic, published_at, max_marks (every quiz, answered or not; migration `QuizTopics`) | classes (student figures, MCQ summary reports) |
+| `v_quizzes` | quiz_id, class_id, topic, published_at, max_marks (every quiz, answered or not; migration `QuizTopics`), name (last; the label of a quiz conflict in the extra-student link; migration `PublishLinkBlockers`) | classes (student figures, MCQ summary reports) |
 | `v_quiz_results` | class_id, token, quiz_id, published_at, correct, max_marks, answered (the member's response count), answered_at (their first response's time), topic (migration `QuizTopics`); migration `QuizResultsAnswered` | classes (my and child performance, roster, student reports, MCQ summary reports) |
 | `v_standard_mcqs` | code, level_id, language_id (standard MCQs not deleted; migration `McqAdherenceViews`), topic, subject, lesson, name, sort_order (migration `McqReportViews`) | classes (pending report, MCQ adherence reports) |
 | `v_class_mcq_copies` | class_id, mcq_code, quiz_id (the latest copy), published_at (the latest publish time); one row per standard MCQ per class, deactivated copies left out; migration `McqAdherenceViews` | classes (pending report, MCQ adherence reports) |
+| `v_link_blockers` | token (null), user_id, source: one row per `quiz_registrations.userid` and `quiz_responses.userid`, read as identity user ids as PHP reads them; migration `PublishLinkBlockers` | classes (the extra-student link, issue 169) |
+| `v_quiz_takings` | quiz_id, token, answered (responses), correct (`is_correct` = 1), submitted_at (the latest submission, null if none); one row per quiz the member has a submission or a response for; migration `PublishLinkBlockers` | classes (the extra-student link preview: each side's numbers) |

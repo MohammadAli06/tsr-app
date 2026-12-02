@@ -26,6 +26,7 @@ Every operation is built (no `api/Planned.cs`), one slice each under `api/featur
   the lock the handlers take.
 - PHP's enums and SET are text with CHECKs. The columns are `citext`, so a CHECK matches ignoring case (MariaDB's enums did too, but stored the listed spelling:
   a handler that stores a value must store the canonical spelling). The two JSON text columns are `jsonb`.
+- `students` (migration `Students`): PHP's table, one row per token, PHP's columns and no extra index. Nothing here writes it: the extra-student link reads `token_no` as a blocker (through `v_link_blockers`), and the data move copies it.
 
 ## Dependencies
 
@@ -111,3 +112,4 @@ PHP sends no notification for any of them.
 | `v_members` | token, user_id, name, mobile, gender (raw text), city, state, country, zip | classes (teacher and student names, contact, gender), assessment (the caller's gender: api_require_identity), assessment reports, platform (access log: names) |
 | `v_registrations` | id, token, for_classid, class_level, class_number, preferred_location, status, created_at | classes (waiting list, placement); columns to re-check in B4 |
 | `v_guardian_links` | id, parent_token, child_token, status | classes (children routes: active link), assessment (the child scores route) |
+| `v_link_blockers` | token, user_id (null), source: one row per `user_guardians.child_token`, `user_guardians.parent_token`, `student_interests.token`, `class_registrations_languages.token` and `students.token_no` (a link in any state, invited included; migration `PublishLinkBlockers`) | classes (the extra-student link, issue 169) |

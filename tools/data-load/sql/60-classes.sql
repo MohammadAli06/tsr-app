@@ -1,6 +1,8 @@
 -- Data load, domain classes: one transaction. Row refusals are counted by staging.load_table, never raised.
 begin;
 select staging.load_table('classes', 'class_levels', 'classes.class_levels');
+select staging.load_table('classes', 'class_events', 'classes.class_events');
+select staging.load_table('classes', 'class_events_registration', 'classes.class_events_registration');
 select staging.load_table('classes', 'tags', 'classes.tags');
 select staging.load_table('classes', 'topics', 'classes.topics');
 select staging.load_table('classes', 'teachers', 'classes.teachers');

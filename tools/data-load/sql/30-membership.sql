@@ -6,4 +6,5 @@ select staging.load_table('membership', 'student_interests', 'membership.student
 select staging.load_table('membership', 'class_registrations', 'membership.class_registrations');
 select staging.load_table('membership', 'class_registrations_languages', 'membership.class_registrations_languages');
 select staging.load_table('membership', 'user_guardians', 'membership.user_guardians');
+select staging.load_table('membership', 'students', 'membership.students');
 commit;

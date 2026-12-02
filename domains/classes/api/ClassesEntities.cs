@@ -465,3 +465,67 @@ internal sealed class Guide
 
     public int? DeletedBy { get; set; }
 }
+
+/// <summary>A class event (PHP <c>class_events</c>). Nothing here writes it: the extra-student link reads its name, and the data move copies it.</summary>
+internal sealed class ClassEvent
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public DateTimeOffset StartDate { get; set; }
+
+    public DateTimeOffset EndDate { get; set; }
+
+    public DateTimeOffset RegistrationStartDate { get; set; }
+
+    public DateTimeOffset? RegistrationEndDate { get; set; }
+
+    public string? DisallowedLevels { get; set; }
+
+    public int? Total { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public int? CreatedBy { get; set; }
+
+    public DateTimeOffset? ModifiedAt { get; set; }
+
+    public int? ModifiedBy { get; set; }
+
+    public DateTimeOffset? DeletedAt { get; set; }
+
+    public int? DeletedBy { get; set; }
+}
+
+/// <summary>A class's registration for an event (PHP <c>class_events_registration</c>). <c>Token</c> is the member token; only the extra-student link's move writes it.</summary>
+internal sealed class ClassEventRegistration
+{
+    public int Id { get; set; }
+
+    public int ClassEventId { get; set; }
+
+    public int ClassId { get; set; }
+
+    public int? Token { get; set; }
+
+    public string? Name { get; set; }
+
+    public string Status { get; set; } = "A";
+
+    public int? Completed { get; set; }
+
+    public string? CompletionDetails { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public int? CreatedBy { get; set; }
+
+    public DateTimeOffset? ModifiedAt { get; set; }
+
+    public int? ModifiedBy { get; set; }
+
+    public DateTimeOffset? DeletedAt { get; set; }
+
+    public int? DeletedBy { get; set; }
+}

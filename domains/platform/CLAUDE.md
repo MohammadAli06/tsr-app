@@ -134,8 +134,9 @@ hurl --test --variable base_url=http://localhost:8089 --variables-file build/tes
 flutter analyze domains/platform/app && (cd domains/platform/app && flutter test)
 ```
 
-## Published views (rule 2; migration `PublishedViews`, read-only to the API role)
+## Published views (rule 2; migrations `PublishedViews` and `PublishLinkBlockers`, read-only to the API role)
 
 | View | Columns | Known readers |
 |---|---|---|
 | `v_genders` | id, name | classes (class header, join preview) |
+| `v_link_blockers` | token (null), user_id, source: one row per non-null `feedback.user_id` (any state; migration `PublishLinkBlockers`) | classes (the extra-student link, issue 169) |

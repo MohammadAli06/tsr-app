@@ -18,6 +18,8 @@ public sealed class AssessmentContextTests
         "standard_mcqs",
         "quiz_campaigns",
         "quiz_state",
+        "quiz_registrations",
+        "quiz_responses",
     ];
 
     [Test]

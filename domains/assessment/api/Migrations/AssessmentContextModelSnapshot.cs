@@ -78,6 +78,76 @@ namespace Tsr.Assessment.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Assessment.Api.QuizRegistration", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CampaignId")
+                        .HasColumnType("integer")
+                        .HasColumnName("campaignid");
+
+                    b.Property<DateTimeOffset?>("RegistrationDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registration_date");
+
+                    b.Property<DateTimeOffset?>("ResponseDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("response_date");
+
+                    b.Property<int?>("Score")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("score");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("userid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("quiz_registrations", "assessment");
+                });
+
+            modelBuilder.Entity("Tsr.Assessment.Api.QuizResponse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("Answer")
+                        .HasColumnType("integer")
+                        .HasColumnName("answer");
+
+                    b.Property<int?>("QuestionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("questionid");
+
+                    b.Property<int?>("QuizId")
+                        .HasColumnType("integer")
+                        .HasColumnName("quizid");
+
+                    b.Property<int?>("Score")
+                        .HasColumnType("integer")
+                        .HasColumnName("score");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("userid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("quiz_responses", "assessment");
+                });
+
             modelBuilder.Entity("Tsr.Assessment.Api.QuizState", b =>
                 {
                     b.Property<string>("Name")
