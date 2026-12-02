@@ -9,13 +9,20 @@ namespace Tsr.Db.Tests;
 /// </summary>
 public sealed class LinkCounterpartsTests
 {
+    // The member's token and users.id differ on purpose, so a view that reports a source under the wrong key is caught.
     private const int Member = 916201;
+
+    private const int MemberUserId = 916211;
 
     private const int OtherMember = 916290;
 
     private static readonly string[] IdentityYes = ["YES"];
 
-    private static readonly string[] TakingRows = ["916301|2|1|true", "916302|1|1|false", "916303|0|0|true"];
+    private static readonly string[] IdColumn = ["id"];
+
+    private static readonly string[] TakingTimes = ["916301|2026-12-01 10:00:00", "916302|", "916303|2026-12-01 11:00:00"];
+
+    private static readonly string[] TakingRows = ["916301|2|1", "916302|1|1", "916303|0|0"];
 
     private static readonly string[] QuizName = ["Link quiz"];
 
@@ -70,7 +77,11 @@ public sealed class LinkCounterpartsTests
     }
 
     /// <summary>One record that makes PHP refuse with unmovable_records: its view, the source it reports, and the insert. Every state counts (decision D3).</summary>
-    public sealed record Blocker(string View, string Source, string Insert);
+    public sealed record Blocker(string View, string Source, string Insert)
+    {
+        /// <summary>PHP's UNMOVABLE_BY_TOKEN keys the row by member token; UNMOVABLE_BY_ID by users.id.</summary>
+        public bool ByToken => !Source.Contains("user_id") && !Source.Contains("userid");
+    }
 
     private static readonly Blocker[] Blockers =
     [
@@ -92,17 +103,17 @@ public sealed class LinkCounterpartsTests
             $"insert into access.class_access_rules (token, gender, note, revoked_at) values ({Member}, 1, 'link test', now())"),
         // A revoked named grant still blocks.
         new("access.v_link_blockers", "user_permissions.user_id",
-            $"insert into access.user_permissions (user_id, permission, granted_at, revoked_at) values ({Member}, (select name from access.permissions order by name limit 1), now(), now())"),
+            $"insert into access.user_permissions (user_id, permission, granted_at, revoked_at) values ({MemberUserId}, (select name from access.permissions order by name limit 1), now(), now())"),
         new("notifications.v_link_blockers", "user_devices.token",
             $"insert into notifications.user_devices (token, device_id, last_accessed_at, registered_at) values ({Member}, 'link-test-device', now(), now())"),
         new("notifications.v_link_blockers", "member_event_settings.user_id",
-            $"insert into notifications.member_event_settings (user_id, class_id, event_key, muted, deleted_for_me, client_updated_at, server_updated_at, device_key) values ({Member}, 1, 'link-test', 0, 0, now(), now(), 'link-test-device')"),
+            $"insert into notifications.member_event_settings (user_id, class_id, event_key, muted, deleted_for_me, client_updated_at, server_updated_at, device_key) values ({MemberUserId}, 1, 'link-test', 0, 0, now(), now(), 'link-test-device')"),
         new("platform.v_link_blockers", "feedback.user_id",
-            $"insert into platform.feedback (user_id, client_id, message) values ({Member}, 'link-test-client', 'link test')"),
+            $"insert into platform.feedback (user_id, client_id, message) values ({MemberUserId}, 'link-test-client', 'link test')"),
         new("assessment.v_link_blockers", "quiz_registrations.userid",
-            $"insert into assessment.quiz_registrations (userid) values ({Member})"),
+            $"insert into assessment.quiz_registrations (userid) values ({MemberUserId})"),
         new("assessment.v_link_blockers", "quiz_responses.userid",
-            $"insert into assessment.quiz_responses (userid) values ({Member})"),
+            $"insert into assessment.quiz_responses (userid) values ({MemberUserId})"),
     ];
 
     public static IEnumerable<TestCaseData> BlockerCases() =>
@@ -113,17 +124,19 @@ public sealed class LinkCounterpartsTests
     public Task CleanAsync() => TestDatabase.ExecuteAsync(
         $"""
         delete from identity.account_deletion_requests where token in ({Member}, 916202);
+        delete from classes.class_events_registration where created_by = {Member};
+        delete from classes.class_events where created_by = {Member};
         delete from membership.user_guardians where {Member} in (parent_token, child_token);
         delete from membership.student_interests where token = {Member};
         delete from membership.class_registrations_languages where token = {Member};
         delete from membership.students where token_no = {Member};
         delete from access.class_access_rules where token = {Member};
-        delete from access.user_permissions where user_id = {Member};
+        delete from access.user_permissions where user_id = {MemberUserId};
         delete from notifications.user_devices where token = {Member};
-        delete from notifications.member_event_settings where user_id = {Member};
-        delete from platform.feedback where user_id = {Member};
-        delete from assessment.quiz_registrations where userid = {Member};
-        delete from assessment.quiz_responses where userid = {Member};
+        delete from notifications.member_event_settings where user_id = {MemberUserId};
+        delete from platform.feedback where user_id = {MemberUserId};
+        delete from assessment.quiz_registrations where userid = {MemberUserId};
+        delete from assessment.quiz_responses where userid = {MemberUserId};
         delete from assessment.spot_quiz_responses where spot_quiz_id between 916301 and 916303;
         delete from assessment.spot_quiz_submissions where spot_quiz_id between 916301 and 916303;
         delete from assessment.spot_quiz_questions where spot_quiz_id between 916301 and 916303;
@@ -151,29 +164,89 @@ public sealed class LinkCounterpartsTests
 
         Assert.That(identity, Is.EqualTo(IdentityYes));
         Assert.That(indexes, Has.Count.EqualTo(1));
-        Assert.That(indexes[0], Does.Contain("PRIMARY KEY").Or.Contain("UNIQUE INDEX").And.Contain("(id)"));
+
+        var primaryKey = await ColumnAsync(
+            "select kcu.column_name::text from information_schema.table_constraints tc "
+            + "join information_schema.key_column_usage kcu on kcu.constraint_schema = tc.constraint_schema and kcu.constraint_name = tc.constraint_name "
+            + $"where tc.table_schema = '{schema}' and tc.table_name = '{table}' and tc.constraint_type = 'PRIMARY KEY' order by kcu.ordinal_position");
+        Assert.That(primaryKey, Is.EqualTo(IdColumn));
+    }
+
+    public static IEnumerable<TestCaseData> Limits()
+    {
+        yield return new TestCaseData("class_events", "name", 255);
+        yield return new TestCaseData("class_events", "disallowed_levels", 100);
+        yield return new TestCaseData("class_events_registration", "name", 255);
+        yield return new TestCaseData("class_events_registration", "completion_details", 3000);
+        yield return new TestCaseData("class_events_registration", "status", 1);
+    }
+
+    [TestCaseSource(nameof(Limits))]
+    public async Task A_limited_column_takes_PHPs_limit_and_refuses_one_more(string table, string column, int limit)
+    {
+        await TestDatabase.ExecuteAsync(LimitInsert(table, column, limit));
+
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => TestDatabase.ExecuteAsync(LimitInsert(table, column, limit + 1)));
+        Assert.That(refused!.SqlState, Is.EqualTo(PostgresErrorCodes.CheckViolation));
+        Assert.That(
+            await TestDatabase.ScalarAsync<long>($"select count(*) from classes.{table} where created_by = {Member}", TestDatabase.OwnerConnection),
+            Is.EqualTo(1));
+    }
+
+    // One row of the table with every required column filled and the one limited column set to a value of the given length.
+    private static string LimitInsert(string table, string column, int length)
+    {
+        var value = $"repeat('x', {length})";
+        if (table == "class_events")
+        {
+            var name = column == "name" ? value : "'limit test'";
+            var levels = column == "disallowed_levels" ? value : "null";
+            return $"insert into classes.class_events (name, start_date, end_date, registration_start_date, disallowed_levels, created_by) values ({name}, now(), now(), now(), {levels}, {Member})";
+        }
+
+        var registrationName = column == "name" ? value : "null";
+        var details = column == "completion_details" ? value : "null";
+        var status = column == "status" ? value : "'A'";
+        return $"insert into classes.class_events_registration (class_event_id, class_id, name, status, completion_details, created_by) values (1, 1, {registrationName}, {status}, {details}, {Member})";
     }
 
     [TestCaseSource(nameof(BlockerCases))]
-    public async Task Each_blocker_is_listed_for_its_token_or_user_id(Blocker blocker)
+    public async Task Each_blocker_is_listed_under_its_own_key_only(Blocker blocker)
     {
         await TestDatabase.ExecuteAsync(blocker.Insert);
+        var own = blocker.ByToken ? $"token = {Member}" : $"user_id = {MemberUserId}";
+        var other = blocker.ByToken ? $"user_id = {Member} or token = {MemberUserId}" : $"token = {MemberUserId} or user_id = {Member}";
 
-        var sources = await ColumnAsync(
-            $"select source::text from {blocker.View} where token = {Member} or user_id = {Member}", TestDatabase.AppConnection);
+        var found = await ColumnAsync($"select source::text from {blocker.View} where {own}", TestDatabase.AppConnection);
+        var misfiled = await ColumnAsync($"select source::text from {blocker.View} where {other}", TestDatabase.AppConnection);
+        var keys = await ColumnAsync(
+            $"select coalesce(token::text, 'null') || '|' || coalesce(user_id::text, 'null') from {blocker.View} where source = '{blocker.Source}' and (token = {Member} or user_id = {MemberUserId})",
+            TestDatabase.AppConnection);
 
-        Assert.That(sources, Is.EqualTo(new List<string> { blocker.Source }));
+        Assert.That(found, Is.EqualTo(new List<string> { blocker.Source }));
+        Assert.That(misfiled, Is.Empty);
+        Assert.That(keys, Is.EqualTo(new List<string> { blocker.ByToken ? $"{Member}|null" : $"null|{MemberUserId}" }));
     }
 
     [Test]
-    public async Task A_member_with_no_blocker_has_no_row_in_any_of_the_six_views()
+    public async Task A_member_with_every_blocker_has_exactly_the_rows_and_one_with_none_has_no_row_in_any_of_the_six_views()
     {
+        foreach (var blocker in Blockers)
+        {
+            await TestDatabase.ExecuteAsync(blocker.Insert);
+        }
+
         foreach (var view in BlockerViews)
         {
-            var count = await TestDatabase.ScalarAsync<long>(
-                $"select count(*) from {view} where token = 916202 or user_id = 916202", TestDatabase.AppConnection);
+            var expected = Blockers.Count(b => b.View == view);
+            var held = await TestDatabase.ScalarAsync<long>(
+                $"select count(*) from {view} where token = {Member} or user_id = {MemberUserId}", TestDatabase.AppConnection);
+            var none = await TestDatabase.ScalarAsync<long>(
+                "select count(*) from " + view + " where token in (916202, 916212) or user_id in (916202, 916212)", TestDatabase.AppConnection);
 
-            Assert.That(count, Is.EqualTo(0), view);
+            Assert.That(expected, Is.GreaterThan(0), view);
+            Assert.That(held, Is.EqualTo(expected), view);
+            Assert.That(none, Is.EqualTo(0), view);
         }
     }
 
@@ -183,11 +256,16 @@ public sealed class LinkCounterpartsTests
         await InsertQuizzesAsync();
 
         var rows = await ColumnAsync(
-            "select quiz_id::text || '|' || answered::text || '|' || correct::text || '|' || (submitted_at is not null)::text "
+            "select quiz_id::text || '|' || answered::text || '|' || correct::text "
+            + "from assessment.v_quiz_takings where token = 916203 order by quiz_id",
+            TestDatabase.AppConnection);
+        var times = await ColumnAsync(
+            "select quiz_id::text || '|' || coalesce(to_char(submitted_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS'), '') "
             + "from assessment.v_quiz_takings where token = 916203 order by quiz_id",
             TestDatabase.AppConnection);
 
         Assert.That(rows, Is.EqualTo(TakingRows));
+        Assert.That(times, Is.EqualTo(TakingTimes));
     }
 
     [Test]
@@ -212,7 +290,9 @@ public sealed class LinkCounterpartsTests
         insert into assessment.spot_quiz_questions (id, spot_quiz_id, is_arabic, question, option1, option2, answer)
         values (9163011, 916301, false, 'q1', 'a', 'b', 1), (9163012, 916301, false, 'q2', 'a', 'b', 1), (9163021, 916302, false, 'q1', 'a', 'b', 1);
         insert into assessment.spot_quiz_submissions (id, spot_quiz_id, token, created_at)
-        values (916301, 916301, 916203, timestamptz '2026-12-01 10:00:00+00'), (916303, 916303, 916203, timestamptz '2026-12-01 11:00:00+00');
+        values (916301, 916301, 916203, timestamptz '2026-12-01 10:00:00+00'), (916303, 916303, 916203, timestamptz '2026-12-01 11:00:00+00'),
+               -- Quiz 916301 was taken three times: the last is 10:00, the first is 08:00, the highest id is 09:00.
+               (916302, 916301, 916203, timestamptz '2026-12-01 08:00:00+00'), (916304, 916301, 916203, timestamptz '2026-12-01 09:00:00+00');
         insert into assessment.spot_quiz_responses (id, spot_quiz_id, spot_quiz_question_id, token, response, correct_response, is_correct, created_at)
         values (9163011, 916301, 9163011, 916203, 'a', 'a', 1, now()), (9163012, 916301, 9163012, 916203, 'b', 'a', 0, now()),
                (9163021, 916302, 9163021, 916203, 'a', 'a', 1, now());
