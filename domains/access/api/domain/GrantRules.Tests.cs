@@ -12,16 +12,20 @@ public sealed class GrantRulesTests
         new("permissions:manage:all", "Manage permissions"),
         new("class-access:manage:all", "Manage class access"),
         new("members:enrol-by-token:all", "Enrol by token"),
+        new("students:link:all", "Link an extra student"),
+        new("students:link:gender", "Link an extra student, own gender"),
+        new("students:link:assigned", "Link an extra student, assigned classes"),
+        new("desktop-app:read:all", "Desktop app page"),
         new("reports:read:all", "Reports"),
         new("profile:read:self", "Own profile"),
     ];
 
     [Test]
-    public void Only_scope_all_is_grantable_and_the_three_excluded_names_never_are()
+    public void Only_scope_all_is_grantable_and_the_four_excluded_names_never_are()
     {
         var grantable = GrantRules.Grantable(Catalog, []);
 
-        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all", "reports:read:all")));
+        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all", "desktop-app:read:all", "reports:read:all")));
     }
 
     [Test]
@@ -29,7 +33,7 @@ public sealed class GrantRulesTests
     {
         var grantable = GrantRules.Grantable(Catalog, ["reports:read:all"]);
 
-        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all")));
+        Assert.That(grantable.Select(p => p.Name), Is.EqualTo(Expect.List("classes:read:all", "desktop-app:read:all")));
     }
 
     [Test]
@@ -44,6 +48,10 @@ public sealed class GrantRulesTests
     [TestCase("reports:read:all", 409)]
     [TestCase("permissions:manage:all", 409)]
     [TestCase("members:enrol-by-token:all", 422)]
+    [TestCase("students:link:all", 422)]
+    [TestCase("students:link:gender", 422)]
+    [TestCase("students:link:assigned", 422)]
+    [TestCase("desktop-app:read:all", null)]
     [TestCase("no-such:permission:all", 422)]
     [TestCase("classes:read:gender", 422)]
     public void A_grant_is_refused_as_held_409_or_not_grantable_422(string permission, int? status)

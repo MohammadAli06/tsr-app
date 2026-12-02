@@ -8,15 +8,15 @@ internal sealed record PermissionInfo(string Name, string? Description);
 /// <summary>
 /// What may be granted to a member and why a grant or revoke is refused (PHP PermissionGrantsModel), with no database.
 /// Only catalog permissions of scope <c>all</c> are grantable: <c>own</c>, <c>assigned</c> and <c>gender</c> are computed from teaching,
-/// class access rules or the role, so a stored grant of them would do nothing. Three permissions are never grantable.
+/// class access rules or the role, so a stored grant of them would do nothing. Four permissions are never grantable.
 /// </summary>
 internal static class GrantRules
 {
     public const int MaxReason = 300;
 
-    /// <summary>Access to the grant screen, to class access and to enrolling by token cannot be handed out from the screen.</summary>
+    /// <summary>Access to the grant screen, to class access, to enrolling by token and to linking an extra student (PHP's NOT_GRANTABLE) cannot be handed out from the screen.</summary>
     private static readonly HashSet<string> NotGrantable =
-        new(["permissions:manage:all", "class-access:manage:all", "members:enrol-by-token:all"], StringComparer.Ordinal);
+        new(["permissions:manage:all", "class-access:manage:all", "members:enrol-by-token:all", "students:link:all"], StringComparer.Ordinal);
 
     private static readonly Dictionary<string, string> Reaches = new(StringComparer.Ordinal)
     {

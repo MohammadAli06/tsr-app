@@ -17,17 +17,18 @@ GET {{base_url}}/me/permissions
 Authorization: Bearer {{superadmin_token}}
 HTTP 200
 [Asserts]
-jsonpath "$.permissions" count == 59
-jsonpath "$.permissions[46]" == "sessions:create:all"
-jsonpath "$.permissions[47]" == "sessions:read:enrolled"
-jsonpath "$.permissions[48]" == "sessions:update:all"
-jsonpath "$.permissions[49]" == "spot-quizzes:manage:all"
-jsonpath "$.permissions[50]" == "standard-mcqs:update:all"
-jsonpath "$.permissions[51]" == "students:enrol:all"
-jsonpath "$.permissions[52]" == "students:transfer:all"
-jsonpath "$.permissions[53]" == "summary-report:read:all"
-jsonpath "$.permissions[54]" == "syllabus:read:all"
-jsonpath "$.permissions[55]" == "syllabus:update:all"
-jsonpath "$.permissions[56]" == "teachers:lookup:all"
-jsonpath "$.permissions[57]" == "teachers:read:all"
-jsonpath "$.permissions[58]" == "whatsapp:manage:all"
+jsonpath "$.permissions" count == 61
+jsonpath "$.permissions[47]" == "sessions:create:all"
+jsonpath "$.permissions[48]" == "sessions:read:enrolled"
+jsonpath "$.permissions[49]" == "sessions:update:all"
+jsonpath "$.permissions[50]" == "spot-quizzes:manage:all"
+jsonpath "$.permissions[51]" == "standard-mcqs:update:all"
+jsonpath "$.permissions[52]" == "students:enrol:all"
+jsonpath "$.permissions[53]" == "students:link:all"
+jsonpath "$.permissions[54]" == "students:transfer:all"
+jsonpath "$.permissions[55]" == "summary-report:read:all"
+jsonpath "$.permissions[56]" == "syllabus:read:all"
+jsonpath "$.permissions[57]" == "syllabus:update:all"
+jsonpath "$.permissions[58]" == "teachers:lookup:all"
+jsonpath "$.permissions[59]" == "teachers:read:all"
+jsonpath "$.permissions[60]" == "whatsapp:manage:all"

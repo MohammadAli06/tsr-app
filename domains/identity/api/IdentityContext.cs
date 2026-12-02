@@ -15,6 +15,8 @@ internal sealed class IdentityContext(DbContextOptions<IdentityContext> options)
 
     public DbSet<AccountDeletionRequest> AccountDeletionRequests => Set<AccountDeletionRequest>();
 
+    public DbSet<TokenAlias> TokenAliases => Set<TokenAlias>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>(user =>
@@ -53,6 +55,14 @@ internal sealed class IdentityContext(DbContextOptions<IdentityContext> options)
                 "ck_account_deletion_requests_status",
                 "status in ('pending', 'awaiting_prize_delivery', 'completed', 'cancelled')"));
             request.ToTable(t => t.HasCheckConstraint("ck_account_deletion_requests_source", CheckSql.In("source", "app", "web")));
+        });
+
+        modelBuilder.Entity<TokenAlias>(alias =>
+        {
+            alias.HasKey(a => a.OldToken);
+            alias.Property(a => a.OldToken).ValueGeneratedNever();
+            alias.Property(a => a.LinkedAt).HasDefaultValueSql("now()");
+            alias.HasIndex(a => a.MemberToken).HasDatabaseName("idx_token_aliases_member");
         });
     }
 }
@@ -125,4 +135,19 @@ internal sealed class AccountDeletionRequest
 
     /// <summary>The operator's <c>users.token</c>, null while unworked.</summary>
     public int? HandledBy { get; set; }
+}
+
+/// <summary>
+/// PHP's <c>token_aliases</c>: one row per extra-student link. <c>OldToken</c> is the token of the extra student that was removed and must never be issued again;
+/// <c>MemberToken</c> is the member who now holds the records; <c>LinkedBy</c> the super admin who made the link. Logical keys only (no foreign key, as in PHP).
+/// </summary>
+internal sealed class TokenAlias
+{
+    public int OldToken { get; set; }
+
+    public int MemberToken { get; set; }
+
+    public int LinkedBy { get; set; }
+
+    public DateTimeOffset LinkedAt { get; set; }
 }

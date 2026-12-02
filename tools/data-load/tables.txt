@@ -7,6 +7,7 @@
 # (PostgreSQL only).
 users identity.users load
 account_deletion_requests identity.account_deletion_requests load
+token_aliases identity.token_aliases load
 users access.user_roles load
 permissions access.permissions merge
 role_permissions access.role_permissions merge

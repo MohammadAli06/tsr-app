@@ -20,7 +20,7 @@ Every operation of this domain is built (no `api/Planned.cs`). Routes and shapes
 ## Owns
 
 Schema `identity`: `users` (identity columns only; the profile columns, `gender` included, moved to
-`membership.member_profiles`, the role to `access.user_roles`) and `account_deletion_requests` (all of PHP's columns;
+`membership.member_profiles`, the role to `access.user_roles`), `token_aliases` (PHP's table: `old_token` primary key, `member_token`, `linked_by`, `linked_at`; the numbers retired by an extra-student link, which the allocator never issues again; nothing writes it until issue 169 part 4), and `account_deletion_requests` (all of PHP's columns;
 `source` has a CHECK, and one live request per member is a partial unique index in place of PHP's generated `active_token`).
 
 ## Dependencies
@@ -67,7 +67,7 @@ An endpoint opts in with `.RequireMember()` (`.RequireMember(createsMember: true
 ## Published commands (`api/IdentityCommands.cs`; each takes the caller's `DbTx` and runs on its transaction)
 
 - `ChangeEmailAsync(tx, token, email, clock, ct)`: only a placeholder (blank or `<token>@thestrongrope.com`) with no Firebase link may be given another address; an address another member already has is refused (PHP has no such check; `EmailTakenAsync` lets the caller ask first for its own message; no unique index backs it). Returns false and writes nothing otherwise. Validates its inputs (throws). Event `identity.member_email_changed` (token). Used by `classes` (edit a student); proved by `db/tests/StudentEditTests.cs`.
-- `CreateMemberAsync(tx, clock, ct)` returns the token of a new `users` row for a member who is not an app member yet (bulk add): address `<token>@thestrongrope.com`, no Firebase link, no role. The token comes from `domain/TokenAllocation.cs`, the one allocator (sign-in uses it too): highest + 1 under advisory lock 7100001, waiting at most 10 seconds, inside the caller's transaction. Event `identity.member_created` (token). Used by `classes` (bulk add); proved by `db/tests/BulkAddTests.cs`.
+- `CreateMemberAsync(tx, clock, ct)` returns the token of a new `users` row for a member who is not an app member yet (bulk add): address `<token>@thestrongrope.com`, no Firebase link, no role. The token comes from `domain/TokenAllocation.cs`, the one allocator (sign-in uses it too): highest over users and token aliases + 1 under advisory lock 7100001, waiting at most 10 seconds, inside the caller's transaction. Event `identity.member_created` (token). Used by `classes` (bulk add); proved by `db/tests/BulkAddTests.cs`.
 
 ## Where things are
 
@@ -90,9 +90,10 @@ tools/identity-contract.sh parity          # the same file on PHP (parity stack 
 tools/contract-deletion.sh test|parity     # the deletion and debug-token Hurl files
 ```
 
-## Published views (rule 2; migrations `PublishedViews` and `PublishCompletedDeletions`, read-only to the API role)
+## Published views (rule 2; migrations `PublishedViews`, `PublishCompletedDeletions` and `PublishTokenAliases`, read-only to the API role)
 
 | View | Columns | Known readers |
 |---|---|---|
-| `v_users` | id, token, email, created_on, has_firebase_link | membership (`v_members`); email filters and token to id in classes reports, platform (access log: email) |
+| `v_users` | id, token, email, created_on, has_firebase_link, has_signed_in (`lastlogin` is set) | membership (`v_members`); email filters and token to id in classes reports, platform (access log: email) |
 | `v_completed_deletions` | token (distinct; the tokens of completed account deletions) | platform (feedback review: a sender whose deletion is complete reads "Former member") |
+| `v_token_aliases` | old_token, member_token | classes (from issue 169 part 3: an old number's member); `has_signed_in` of `v_users` is read there too |

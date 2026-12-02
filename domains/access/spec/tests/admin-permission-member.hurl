@@ -68,6 +68,7 @@ jsonpath "$.grantable[?(@.name=='standard-mcqs:update:all')]" not exists
 jsonpath "$.grantable[?(@.name=='permissions:manage:all')]" not exists
 jsonpath "$.grantable[?(@.name=='class-access:manage:all')]" not exists
 jsonpath "$.grantable[?(@.name=='members:enrol-by-token:all')]" not exists
+jsonpath "$.grantable[?(@.name=='students:link:all')]" not exists
 jsonpath "$.grantable[?(@.name=='api-docs:read:all')]" exists
 jsonpath "$.grantable[?(@.name=='donors:read:all')]" exists
 jsonpath "$.grantable[?(@.name=='class-access:manage:gender')]" not exists
