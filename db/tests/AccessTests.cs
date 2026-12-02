@@ -46,21 +46,48 @@ public sealed class AccessTests
     // --- schema and catalog ---
 
     [Test]
-    public async Task The_catalog_is_PHPs_102_permissions_plus_the_search_report_and_7_roles()
+    public async Task The_catalog_is_PHPs_106_permissions_plus_the_search_report_and_7_roles()
     {
-        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(103));
+        Assert.That(await CountAsync("access.permissions"), Is.EqualTo(107));
         Assert.That(await CountAsync("access.roles"), Is.EqualTo(7));
         Assert.That(await CountAsync("access.permissions where name = 'quiz:reset:all'"), Is.EqualTo(1));
     }
 
-    [TestCase(1, 39)]
-    [TestCase(3, 18)]
-    [TestCase(4, 18)]
-    [TestCase(5, 13)]
+    [TestCase(1, 41)]
+    [TestCase(3, 20)]
+    [TestCase(4, 20)]
+    [TestCase(5, 15)]
     [TestCase(7, 1)]
     public async Task Each_role_grants_what_PHPs_role_permissions_grant(int role, int count)
     {
         Assert.That(await CountAsync("access.role_permissions where roleid = " + role), Is.EqualTo(count));
+    }
+
+    [TestCase("students:link:all")]
+    [TestCase("students:link:gender")]
+    [TestCase("students:link:assigned")]
+    [TestCase("desktop-app:read:all")]
+    public async Task Each_link_and_desktop_app_permission_is_in_the_catalog_by_name(string name)
+    {
+        Assert.That(await CountAsync($"access.permissions where name = '{name}'"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Each_admin_role_holds_its_link_reach_and_the_desktop_app()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var permissions = scope.ServiceProvider.GetRequiredService<Permissions>();
+        var superAdmin = new Caller(await UserIdAsync(900102), 900102);
+        var gents = new Caller(await UserIdAsync(900103), 900103);
+
+        var all = await permissions.ReachAsync(superAdmin, "students:link", CancellationToken.None);
+        var gender = await permissions.ReachAsync(gents, "students:link", CancellationToken.None);
+
+        Assert.That(all.All, Is.True);
+        Assert.That(gender.All, Is.False);
+        Assert.That(gender.Gender, Is.EqualTo(1));
+        Assert.That(await permissions.CanAsync(superAdmin, "desktop-app:read", AccessTarget.None, CancellationToken.None), Is.True);
+        Assert.That(await permissions.CanAsync(gents, "desktop-app:read", AccessTarget.None, CancellationToken.None), Is.True);
     }
 
     [Test]

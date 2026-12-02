@@ -30,8 +30,13 @@ parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml -
 php_sql() { parity_db -N -B; }
 
 parity_fixtures() {
-  # PHP's reference seed can lag its migrations; PHP's own idempotent migration brings the catalog level.
-  php_sql < "${TSR_ACCOUNT_DIR:-$HOME/Projects/tsr-account}"/migrations/2026_10_22_quiz_reset_permission.sql
+  # PHP's reference seed can lag its migrations; PHP's own idempotent migrations bring the catalog and the role grants level, whenever tsr_synth was built.
+  local migrations="${TSR_ACCOUNT_DIR:-$HOME/Projects/tsr-account}"/migrations
+  local name
+  for name in 2026_10_22_quiz_reset_permission 2026_11_20_students_link_permission 2026_11_20_students_link_role_grant \
+    2026_11_25_students_link_gender_permissions 2026_11_28_students_link_gender_role_grants 2026_11_29_desktop_app_permission; do
+    php_sql < "$migrations/$name.sql"
+  done
   php_sql <<'SQL'
 INSERT INTO users (token, email, roleid, provider, createdon)
 SELECT v.token, v.email, 0, 'firebase', NOW() FROM (

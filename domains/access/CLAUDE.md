@@ -11,7 +11,7 @@ Every operation is built (no `api/Planned.cs`). Each slice's header comment name
 | Part | State |
 |---|---|
 | Interface `Permissions`: `CanAsync(caller, action, target)`, `ReachAsync(caller, action)` (managedReach, searchReach, genderLock, assignedOnlyIds in one `Reach`), `ForUserAsync(caller)`, `RoleIdAsync(caller)` (the role id for GET /me) | built; `api/Permissions.cs`, rules in `api/domain/AccessEngine.cs` |
-| Catalog (103 permissions, 7 roles, role grants): 102 seeded from PHP, and `search-report:read:all`, which PHP does not have | built; migrations `CatalogFromPhp` (regenerate: `tools/access-catalog/export.sh`) and `SearchReportPermission` |
+| Catalog (107 permissions, 7 roles, role grants): all 106 of PHP's, and `search-report:read:all`, which PHP does not have | built; migrations `CatalogFromPhp` (regenerate: `tools/access-catalog/export.sh`), `SearchReportPermission` and `LinkAndDesktopAppPermissions` (PHP's `students:link:*` and `desktop-app:read:all`, with PHP's grants; PERM-D7) |
 | User roles (`access.user_roles`), named grants, class access rules (tables) | built; written only by the ten admin routes below |
 | Class access rule matching (`RuleMatcher`) | built, unit tested; has no classes to match until `classes` exists |
 | Port `IClassScopes` (default `NoClasses`) | built; `classes` supplies the real one (`ClassFacts` also carries code and name, for the class access screens) |

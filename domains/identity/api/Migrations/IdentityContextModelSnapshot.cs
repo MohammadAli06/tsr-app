@@ -126,6 +126,34 @@ namespace Tsr.Identity.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Identity.Api.TokenAlias", b =>
+                {
+                    b.Property<int>("OldToken")
+                        .HasColumnType("integer")
+                        .HasColumnName("old_token");
+
+                    b.Property<DateTimeOffset>("LinkedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("linked_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("LinkedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("linked_by");
+
+                    b.Property<int>("MemberToken")
+                        .HasColumnType("integer")
+                        .HasColumnName("member_token");
+
+                    b.HasKey("OldToken");
+
+                    b.HasIndex("MemberToken")
+                        .HasDatabaseName("idx_token_aliases_member");
+
+                    b.ToTable("token_aliases", "identity");
+                });
+
             modelBuilder.Entity("Tsr.Identity.Api.User", b =>
                 {
                     b.Property<int>("Id")

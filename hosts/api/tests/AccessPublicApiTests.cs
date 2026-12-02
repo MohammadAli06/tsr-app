@@ -68,6 +68,7 @@ public sealed class AccessPublicApiTests
         "TYPE ClassFacts",
         "TYPE ClassMemberships",
         "TYPE IClassScopes",
+        "TYPE LinkAndDesktopAppPermissions",
         "TYPE Permissions",
         "TYPE Reach",
         "TYPE SearchReach",
