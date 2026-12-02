@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Run the edge lane's Hurl contract files (WhatsApp proxy, holy-quran, admin access log, search) against one side.
+# Run the edge lane's Hurl contract files (WhatsApp proxy, holy-quran, admin access log, search, feedback review) against one side.
 # Usage: [TSR_STACK=n] tools/contract-edge.sh test|parity [--prepare] [extra hurl args]
 #   test    the new API on the synthetic TEST stack (http://localhost:8089, or TSR_STACK=n for lane n; tools/test-stack.sh up); never the dev stack (real data)
 #   parity  the PHP API on the parity stack (http://127.0.0.1:18091; synthetic data only; its network holds no notifier and no Elasticsearch, so both answer "unreachable" or "not configured")
 #   --prepare  load the fixtures, sign the members in, and stop
-# Preparation: loads ONLY the edge fixtures (db/synthetic/edge-fixtures.sql for the new API, tools/parity-php/edge-fixtures.sql for PHP, inside the parity lock; tokens 927002 to 927012,
+# Preparation: loads ONLY the edge fixtures (db/synthetic/edge-fixtures.sql for the new API, tools/parity-php/edge-fixtures.sql for PHP, inside the parity lock; tokens 927002 to 927016,
 # 927100, 927101; header of the PHP file), signs each fixture member in at that side's Auth emulator and writes <vars folder>/edge.vars (build/parity-php/edge.vars for PHP): auth_edge_<alias>=Bearer ...
 # The access-log rows and the rows the files cause (relink, logout) are reset on every run. The link change limit is 6 a minute per member: do not run one side twice within a minute.
 # Files named *-new-api.hurl hold what only the new API does; they run on the new API only. Needs docker, curl, jq, hurl. Prints no secret.
@@ -38,6 +38,7 @@ FILES=(
   domains/search/spec/tests/search.hurl
   domains/search/spec/tests/search-new-api.hurl
   domains/search/spec/tests/search-php-only.hurl
+  domains/platform/spec/tests/feedback-review.hurl
 )
 
 # alias=email: the fixture members (Hurl variable auth_edge_<alias>); the tokens are in db/synthetic/edge-fixtures.sql.
@@ -51,6 +52,8 @@ MEMBERS=(
   "wa_new=edge.927008@example.invalid"
   "nogender=edge.927009@example.invalid"
   "search=edge.927012@example.invalid"
+  "fb_admin=edge.927013@example.invalid"
+  "fb_named=edge.927014@example.invalid"
 )
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }

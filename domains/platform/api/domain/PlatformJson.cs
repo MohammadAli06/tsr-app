@@ -14,6 +14,8 @@ namespace Tsr.Platform.Api.Domain;
 [JsonSerializable(typeof(SubmitFeedbackRequest))]
 [JsonSerializable(typeof(SubmitFeedbackResponse))]
 [JsonSerializable(typeof(HealthResponse))]
+[JsonSerializable(typeof(FeedbackPage))]
+[JsonSerializable(typeof(FeedbackItemAnswer))]
 [JsonSerializable(typeof(Dictionary<string, object?>), TypeInfoPropertyName = "Answer")]
 [JsonSerializable(typeof(List<Dictionary<string, object?>>), TypeInfoPropertyName = "AnswerList")]
 [JsonSerializable(typeof(int))]
