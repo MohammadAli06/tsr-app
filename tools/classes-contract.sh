@@ -14,6 +14,9 @@
 # The B4a fixtures (classes-b4a-fixtures.sql, tokens 9009xx and 9010xx, classes 9511 to 9559, syllabus 9501 to 9599) are loaded and reset the same way, for the 15 /admin files.
 # The B5a REPORT fixtures (classes-b5a-fixtures.sql, tokens 9014xx, classes 9581 to 9589, sessions 958101 and up, fixed dates in November 2025) are loaded last and reset the same way, for the report files.
 # The B5c REPORT fixtures (classes-b5c-fixtures.sql, tokens 9019xx, classes 9564 to 9568, language 9, fixed dates in October and November 2025, the coordinator rc_coord) are loaded last and reset the same way, for pending, TSR and students.
+# The LINK fixtures (classes-link-fixtures.sql, tokens 902601 to 902699, classes 9811 to 9829, rows 98xxxx) are loaded last and reset the same way: every link removes an extra student, so each run starts from a full reset (its alias, audit,
+# outbox and admin-log rows included). One operator may preview and link 30 times an hour, so the link files spread their calls over ten super admins (lk_op1 to lk_op10, about ten each): restart the API between two runs in an hour.
+# After the Hurl run the script prints what each linked member holds (classes-link-holdings.sql, both sides) into build/<side>/link-holdings.txt next to the vars file; diff the two files (LINK-Q1).
 # Only the tsr-app-test and tsr-parity compose projects are touched. Needs docker, curl, jq, hurl. Prints no secret.
 set -euo pipefail
 
@@ -94,6 +97,20 @@ MEMBERS=(
   "rp_coord=rp.901401@example.invalid"
   "rb_coord=rb.901501@example.invalid"
   "rc_coord=rc.901901@example.invalid"
+  "lk_op1=lk.902601@example.invalid"
+  "lk_op2=lk.902602@example.invalid"
+  "lk_op3=lk.902603@example.invalid"
+  "lk_op4=lk.902604@example.invalid"
+  "lk_op5=lk.902605@example.invalid"
+  "lk_op6=lk.902606@example.invalid"
+  "lk_op7=lk.902607@example.invalid"
+  "lk_op8=lk.902608@example.invalid"
+  "lk_op9=lk.902609@example.invalid"
+  "lk_op10=lk.902610@example.invalid"
+  "lk_gadmin=lk.902611@example.invalid"
+  "lk_ladmin=lk.902612@example.invalid"
+  "lk_coord=lk.902613@example.invalid"
+  "lk_plain=lk.902614@example.invalid"
 )
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
@@ -115,6 +132,13 @@ case "$SIDE" in
     test_sql < db/synthetic/classes-b5a-fixtures.sql
     test_sql < db/synthetic/classes-b5b-fixtures.sql
     test_sql < db/synthetic/classes-b5c-fixtures.sql
+    test_sql < db/synthetic/classes-link-fixtures.sql
+    # Files named *-php-only.hurl pin what only PHP does (the narrower reaches of the extra-student link, until issue 170); they run on PHP only.
+    KEPT=()
+    for f in "${FILES[@]}"; do case "$f" in *-php-only.hurl) ;; *) KEPT+=("$f") ;; esac; done
+    FILES=("${KEPT[@]}")
+    HOLDINGS_SQL="db/synthetic/classes-link-holdings.sql"
+    holdings() { docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr; }
     MINT="tools/dev-auth/mint-token.sh"
     BASE="$TSR_TEST_BASE_URL"
     VARS="$TSR_TEST_VARS_DIR/classes.vars" ;;
@@ -131,10 +155,13 @@ case "$SIDE" in
     php_sql < tools/parity-php/classes-b5a-fixtures.sql
     php_sql < tools/parity-php/classes-b5b-fixtures.sql
     php_sql < tools/parity-php/classes-b5c-fixtures.sql
+    php_sql < tools/parity-php/classes-link-fixtures.sql
     # Files named *-new-api.hurl hold cases PHP gets wrong (a PHP bug is not copied); they run on the new API only.
     KEPT=()
     for f in "${FILES[@]}"; do case "$f" in *-new-api.hurl) ;; *) KEPT+=("$f") ;; esac; done
     FILES=("${KEPT[@]}")
+    HOLDINGS_SQL="tools/parity-php/classes-link-holdings.sql"
+    holdings() { parity_db -N -B; }
     MINT="tools/parity-php/mint-token.sh"
     BASE="http://127.0.0.1:18091"
     VARS="build/parity-php/classes.vars" ;;
@@ -158,4 +185,10 @@ if [ "$PREPARE_ONLY" = 1 ]; then
   exit 0
 fi
 
-hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}"
+# What each linked member holds afterwards, in one text format on both sides, so the two files can be diffed (LINK-Q1: the same records on both). Printed even when a file failed.
+HOLDINGS_OUT="$(dirname "$VARS")/link-holdings.txt"
+STATUS=0
+hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}" || STATUS=$?
+holdings < "$HOLDINGS_SQL" > "$HOLDINGS_OUT"
+echo "link holdings: $(wc -l < "$HOLDINGS_OUT" | tr -d ' ') lines in $HOLDINGS_OUT"
+exit "$STATUS"

@@ -86,6 +86,12 @@ Rule text (city, country, tag) matches ordinal ignore-case; PHP's `LOWER()=LOWER
 also treats `Zürich` and `Zurich` as equal. Not built; settle it when `classes` is built and class fixtures exist
 (`docs/specs/initial-build/php-parity-feedback.md`). A class two rules reach is listed twice in `assigned`, as PHP's view does.
 
+## Published commands (`api/AccessCommands.cs`)
+
+`RemoveRoleAsync(tx, userId, ct)` deletes a user's `user_roles` row on the caller's `DbTx`. Used by `classes` (the extra-student link: PHP's `users` delete took the role with it); proved by `db/tests/LinkCommandsTests.cs`. `Permissions` is scoped per request and the person removed is never the caller, so nothing is cleared from it.
+
+`LockMemberAsync(tx, token, ct)` takes class 6001 for the member on the caller's `DbTx` (below), so the caller runs after any write to that member's grants, role or class access rules that has begun, and before the next. Used by `classes` (the extra-student link: its blocker check must not be overtaken by a grant); proved by `db/tests/LinkRaceTests.cs`. Lock several members lowest number first.
+
 ## Where things are
 
 | Need | File |
@@ -115,7 +121,7 @@ tools/contract-grants.sh test              # the grant and class access routes (
 
 | Lock | Use |
 |---|---|
-| class 6001 (`pg_advisory_xact_lock(6001, token)`, `MemberLock`) | every write to one member's named grants, role or class access rules; PHP's `UPDATE users SET roleid = roleid` row lock. No other code may use class 6001. |
+| class 6001 (`pg_advisory_xact_lock(6001, token)`, `MemberLock`) | every write to one member's named grants, role or class access rules; PHP's `UPDATE users SET roleid = roleid` row lock. No other code may use class 6001; another domain takes it only through `AccessCommands.LockMemberAsync`. |
 
 ## Events
 

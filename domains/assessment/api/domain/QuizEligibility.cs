@@ -337,11 +337,14 @@ internal static class QuizEligibility
     }
 
     /// <summary>PHP excludedTokens: whole numbers separated by ";", zero and blanks dropped.</summary>
-    internal static HashSet<int> ExcludedTokens(QuizSettings settings) =>
+    internal static HashSet<int> ExcludedTokens(QuizSettings settings) => ExcludedList(settings).ToHashSet();
+
+    /// <summary>PHP excludedTokens as the list it returns: in the order written, a repeated number kept.</summary>
+    internal static List<int> ExcludedList(QuizSettings settings) =>
         (settings.Str("excluded_tokens") ?? string.Empty).Split(';')
             .Select(t => (int)Math.Clamp(PhpValue.IntOfText(t.Trim(WhitespaceForTrim.ToCharArray())), int.MinValue, int.MaxValue))
             .Where(t => t != 0)
-            .ToHashSet();
+            .ToList();
 
     /// <summary>PHP ucwords: the first letter of each word upper case (words end at space, tab, CR, LF, form feed, vertical tab); the rest is left as it is.</summary>
     internal static string UpperWords(this string text)

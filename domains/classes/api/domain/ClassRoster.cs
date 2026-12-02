@@ -14,7 +14,7 @@ internal static class ClassRoster
 {
     private const int MaxRows = 5000;
 
-    internal sealed record Student(int Token, string? Name, string? Email, string? Mobile, DateOnly? JoinedOn, string? Notes, bool McqAdmin);
+    internal sealed record Student(int Token, string? Name, string? Email, string? Mobile, DateOnly? JoinedOn, string? Notes, bool McqAdmin, bool ExtraStudent);
 
     internal sealed record Removed(int Token, string? Name, string? Email, string? Mobile, DateTimeOffset? RemovedAt, string? RemovedReason, string? RemovedByName);
 
@@ -62,17 +62,33 @@ internal static class ClassRoster
             $"""
             select m.token as "Token", m.name as "Name", u.email as "Email", m.mobile as "Mobile",
                    (min(cs.created_at) at time zone 'UTC')::date as "JoinedOn", max(cs.notes::text) as "Notes",
-                   max(coalesce(cs.mcq_admin, 0)) > 0 as "McqAdmin"
+                   max(coalesce(cs.mcq_admin, 0)) > 0 as "McqAdmin", u.has_firebase_link as "HasFirebaseLink", u.has_signed_in as "HasSignedIn"
             from classes.class_students cs
             join membership.v_members m on m.token = cs.token_no
             join identity.v_users u on u.id = m.user_id
             where cs.removed_at is null and cs.status = 'A' and cs.class_id = {classId}
-            group by m.user_id, m.name, m.token, u.email, m.mobile
+            group by m.user_id, m.name, m.token, u.email, m.mobile, u.has_firebase_link, u.has_signed_in
             order by m.name, m.token
             limit {MaxRows}
             """,
-            row => new Student(row.Int("Token"), row.TextOrNull("Name"), row.TextOrNull("Email"), row.TextOrNull("Mobile"), row.Date("JoinedOn"), row.TextOrNull("Notes"), row.Bool("McqAdmin")),
+            ReadStudent,
             ct);
+
+    // The extra-student flag is computed from the stored email, before any blanking (PHP api_manage_students_list), and has no one-holder rule.
+    private static Student ReadStudent(DbRow row)
+    {
+        var token = row.Int("Token");
+        var email = row.TextOrNull("Email");
+        return new Student(
+            token,
+            row.TextOrNull("Name"),
+            email,
+            row.TextOrNull("Mobile"),
+            row.Date("JoinedOn"),
+            row.TextOrNull("Notes"),
+            row.Bool("McqAdmin"),
+            ExtraStudent.Is(token, email, row.Bool("HasFirebaseLink"), row.Bool("HasSignedIn")));
+    }
 
     public static Task<bool> IsActiveAsync(NpgsqlDataSource source, int classId, int token, CancellationToken ct) =>
         source.AnyAsync(
@@ -199,6 +215,7 @@ internal static class ClassRoster
         wire["joinedOn"] = s.JoinedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         wire["notes"] = withContacts ? Text(Empty(s.Notes)) : null;
         wire["mcqAdmin"] = s.McqAdmin;
+        wire["extraStudent"] = s.ExtraStudent;
         return wire;
     }
 

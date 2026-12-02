@@ -23,6 +23,8 @@ have a page, as PHP's slugs).
 
 ## The feed: worker `search-feed`
 
+The extra-student link (`domains/classes`, `classes.student_linked`) sends nothing to search: the extra student leaves the results at once (the query-time re-check reads `membership.v_members`), the member's new classes appear within one reconcile.
+
 `api/workers/SearchFeedWorker.cs`, run mode `--workers`, name in `TSR_WORKERS`.
 
 - No per-change queue and no event consumer (owner decision): it does a FULL RECONCILE once at start and every 10 minutes (what

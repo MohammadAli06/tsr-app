@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Tsr.Access.Api;
 using Tsr.Classes.Api.Features.AdminDeactivatedCandidates;
 using Tsr.Classes.Api.Features.AdminDeactivatedClasses;
+using Tsr.Classes.Api.Features.AdminExtraStudentLink;
+using Tsr.Classes.Api.Features.AdminExtraStudentLinkPreview;
 using Tsr.Classes.Api.Features.AdminMemberEnrol;
 using Tsr.Classes.Api.Features.AdminMemberGet;
 using Tsr.Classes.Api.Features.AdminSyllabusCreate;
@@ -108,8 +110,8 @@ namespace Tsr.Classes.Api;
 /// </summary>
 public static class ClassesModule
 {
-    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). access (permissions, and the port it supplies), platform (the admin audit command), membership (the accepted-registration command), identity (membership starts only with it registered; the email command); other domains are read through their v_* views.</summary>
-    public static readonly IReadOnlyList<string> Dependencies = ["access", "platform", "membership", "identity", "notifications"];
+    /// <summary>Other domain modules this one may use (domains/CLAUDE.md rule 7). access (permissions, and the port it supplies), platform (the admin audit command), membership (the accepted-registration command), identity (membership starts only with it registered; the email command), assessment (the extra-student link moves quiz records); other domains are read through their v_* views.</summary>
+    public static readonly IReadOnlyList<string> Dependencies = ["access", "platform", "membership", "identity", "notifications", "assessment"];
 
     /// <summary>Registers only classes' tables, for the one-off migrate job. The API itself starts with <see cref="AddClasses"/>, which does not call this: classes reads and writes through the data source.</summary>
     [RequiresUnreferencedCode("Entity Framework is JIT only: the migrate job.")]
@@ -192,6 +194,8 @@ public static class ClassesModule
         routes.MapAdminTransferSave();
         routes.MapAdminMemberGet();
         routes.MapAdminMemberEnrol();
+        routes.MapAdminExtraStudentLinkPreview();
+        routes.MapAdminExtraStudentLink();
         routes.MapReportConduction();
         routes.MapReportConductionDownload();
         routes.MapReportConductionAll();

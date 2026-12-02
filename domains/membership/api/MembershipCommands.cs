@@ -10,6 +10,17 @@ namespace Tsr.Membership.Api;
 public static class MembershipCommands
 {
     /// <summary>
+    /// The lock every write to one child's guardian links takes first (PHP: <c>UPDATE users SET roleid = roleid</c> on the child, guardians.php withChildLock). Taken by a caller that must not run beside
+    /// such a write (the extra-student link, which checks that no guardian link exists and then deletes the account). Held until the caller's transaction ends. Callers lock several users lowest id first.
+    /// </summary>
+    public static async Task LockGuardianLinksAsync(DbTx tx, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId);
+        await GuardianLock.TakeAsync(tx, userId, ct);
+    }
+
+    /// <summary>
     /// PHP <c>writeEnrolment</c>'s first step: a member who has no class request at all gets an Accepted one naming the class they were placed in. A member who has any row
     /// (whatever its status) is left alone. Run inside the caller's transaction.
     /// </summary>
@@ -116,5 +127,33 @@ public static class MembershipCommands
             where token = {token}
             """,
             ct);
+    }
+
+    /// <summary>
+    /// PHP's extra-student link, the registrations step (studentlink.php MOVES, <c>deleteItem</c>): deletes <paramref name="fromToken"/>'s rows for the classes in <paramref name="dropFromClassIds"/> and
+    /// <paramref name="toToken"/>'s for those in <paramref name="dropToClassIds"/> (the losing side of each conflict), then moves every row left from <paramref name="fromToken"/> to <paramref name="toToken"/>.
+    /// Run inside the caller's transaction.
+    /// </summary>
+    public static async Task MoveRegistrationsAsync(
+        DbTx tx, int fromToken, int toToken, IReadOnlyCollection<int> dropFromClassIds, IReadOnlyCollection<int> dropToClassIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentNullException.ThrowIfNull(dropFromClassIds);
+        ArgumentNullException.ThrowIfNull(dropToClassIds);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(fromToken);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(toToken);
+        int[] dropFrom = [.. dropFromClassIds];
+        int[] dropTo = [.. dropToClassIds];
+        await tx.ExecuteAsync($"delete from membership.class_registrations where token = {fromToken} and for_classid = any({dropFrom})", ct);
+        await tx.ExecuteAsync($"delete from membership.class_registrations where token = {toToken} and for_classid = any({dropTo})", ct);
+        await tx.ExecuteAsync($"update membership.class_registrations set token = {toToken} where token = {fromToken}", ct);
+    }
+
+    /// <summary>The profile columns of PHP's <c>users</c> row, deleted with it by the extra-student link: deletes the profile of <paramref name="userId"/>. Run inside the caller's transaction.</summary>
+    public static async Task RemoveProfileAsync(DbTx tx, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId);
+        await tx.ExecuteAsync($"delete from membership.member_profiles where user_id = {userId}", ct);
     }
 }

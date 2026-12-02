@@ -23,8 +23,6 @@ namespace Tsr.Classes.Api.Features.AdminMemberEnrol;
 
 internal static partial class AdminMemberEnrolSlice
 {
-    private const int LockClass = 7_200_001;
-
     internal sealed record MemberEnrolRestored(int ClassId, int Token, int RestoredBy);
 
     internal sealed record Outcome(bool Saved, object? Roster);
@@ -165,7 +163,7 @@ internal static partial class AdminMemberEnrolSlice
 
         await using var tx = await source.BeginAsync(ct);
         await tx.ExecuteAsync($"set local lock_timeout = '5s'", ct);
-        await tx.ExecuteAsync($"select pg_advisory_xact_lock({LockClass}, {token})", ct);
+        await MemberLock.TakeAsync(tx, token, ct);
         var current = await ReadClassAsync(tx, classId, ct);
         if (current.Status != "A")
         {

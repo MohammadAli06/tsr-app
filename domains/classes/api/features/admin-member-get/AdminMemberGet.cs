@@ -1,5 +1,4 @@
 using System.Data.Common;
-using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -20,25 +19,6 @@ namespace Tsr.Classes.Api.Features.AdminMemberGet;
 
 internal static partial class AdminMemberGetSlice
 {
-    internal sealed record Requested(int Id, string Code, object Name);
-
-    internal sealed record Current(int Id, string Code, object Name, string? Level);
-
-    internal sealed record Left(int Id, string Code, object Name, string? LeftOn);
-
-    internal sealed record Card(
-        int Token,
-        object Name,
-        int? Gender,
-        string? Email,
-        string? Mobile,
-        string? City,
-        string? Country,
-        string? RegisteredOn,
-        Requested? RequestedClass,
-        IReadOnlyList<Current> ClassesNow,
-        IReadOnlyList<Left> ClassesLeft);
-
     [LoggerMessage(Level = LogLevel.Error, Message = "member_lookup.failed")]
     private static partial void LogFailed(ILogger logger, Exception exception);
 
@@ -99,21 +79,6 @@ internal static partial class AdminMemberGetSlice
             return MemberLookup.AmbiguousAnswer();
         }
 
-        var row = (await MemberLookup.RowAsync(tx, token, ct))!;
-        var requested = await MemberLookup.RequestedClassAsync(tx, token, ct);
-        var now = await MemberLookup.ClassesNowAsync(tx, token, ct);
-        var left = await MemberLookup.ClassesLeftAsync(tx, token, ct);
-        return Results.Json(new Card(
-            token,
-            PhpCast.Text(row.Name),
-            EnrolmentRules.GenderOf(row.Gender),
-            PhpCast.StrOrNull(row.Email),
-            PhpCast.StrOrNull(row.Mobile),
-            PhpCast.TextOrNull(row.City),
-            PhpCast.TextOrNull(row.Country),
-            row.CreatedOn?.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            requested is null ? null : new Requested(requested.ForClassId!.Value, requested.Code!, PhpCast.Text(requested.Name)),
-            now.Select(c => new Current(c.Id, c.Code, PhpCast.Text(c.Name), PhpCast.TextOrNull(c.Level))).ToList(),
-            left.Select(c => new Left(c.Id, c.Code, PhpCast.Text(c.Name), c.RemovedAt?.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))).ToList()), ClassesJson.Answers.MemberCard);
+        return Results.Json(await MemberCard.ReadAsync(tx, token, ct), ClassesJson.Answers.MemberCard);
     }
 }

@@ -16,7 +16,7 @@ namespace Tsr.Assessment.Api.Features.AdminQuizDownload;
 // the lock (409 "Another quiz admin action is running. Try again in a moment."); then per episode 1..total_quizzes the range "Form Responses <i>!<response_range>" of the sheet named by <mode>responses_sheet_id (mode live: no prefix, else "<mode>_"),
 // ALL read before anything is written; a failed read (including no credential) is 502 "Episode <i> could not be read from the sheet. Nothing was changed.". A row counts when it has more cells than response_score_column; its token is the cell
 // at response_token_column and its score the cell at response_score_column. quiz_day is the number of episodes with at least one row. With quiz day 0 only the participants, the day and the timestamps are saved; otherwise the scoreboard is rebuilt from the
-// feasibility rules (domain/QuizEligibility.cs). A Mega quiz honours today_override for its timestamps, a Grand quiz does not. Event: assessment.quiz_state_changed {action: download}.
+// feasibility rules (domain/QuizEligibility.cs). A row whose number was retired by an extra-student link is saved as the member's (domain/LinkedTokens.cs). A Mega quiz honours today_override for its timestamps, a Grand quiz does not. Event: assessment.quiz_state_changed {action: download}.
 
 internal static partial class AdminQuizDownloadSlice
 {
@@ -67,7 +67,9 @@ internal static partial class AdminQuizDownloadSlice
 
         timestamps["scoreboard_downloaded_at"] = QuizAdmin.Stamp(curTime);
         timestamps["download_summary"] = new JsonObject { ["by_day"] = summary, ["completed_days"] = day, ["total_quizzes"] = settings.TotalQuizzes };
-        await QuizStateStore.SaveAsync(tx, QuizStateStore.Participants, ParticipantsDocument(participants), clock, ct);
+        var document = ParticipantsDocument(participants);
+        LinkedTokens.WithLinkedTokens(document, await LinkedTokens.ResolveAsync(tx, LinkedTokens.TokensOf(document), ct));
+        await QuizStateStore.SaveAsync(tx, QuizStateStore.Participants, document, clock, ct);
         await QuizStateStore.SaveAsync(tx, QuizStateStore.QuizDay, JsonValue.Create(day)!, clock, ct);
         if (day > 0)
         {

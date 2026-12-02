@@ -68,6 +68,7 @@ An endpoint opts in with `.RequireMember()` (`.RequireMember(createsMember: true
 
 - `ChangeEmailAsync(tx, token, email, clock, ct)`: only a placeholder (blank or `<token>@thestrongrope.com`) with no Firebase link may be given another address; an address another member already has is refused (PHP has no such check; `EmailTakenAsync` lets the caller ask first for its own message; no unique index backs it). Returns false and writes nothing otherwise. Validates its inputs (throws). Event `identity.member_email_changed` (token). Used by `classes` (edit a student); proved by `db/tests/StudentEditTests.cs`.
 - `CreateMemberAsync(tx, clock, ct)` returns the token of a new `users` row for a member who is not an app member yet (bulk add): address `<token>@thestrongrope.com`, no Firebase link, no role. The token comes from `domain/TokenAllocation.cs`, the one allocator (sign-in uses it too): highest over users and token aliases + 1 under advisory lock 7100001, waiting at most 10 seconds, inside the caller's transaction. Event `identity.member_created` (token). Used by `classes` (bulk add); proved by `db/tests/BulkAddTests.cs`.
+- `LockUsersAsync(tx, userIds, ct)`: the row lock of each user, lowest id first, one statement each (PHP `UPDATE users SET roleid = roleid`); at most 10 ids. `RetireMemberAsync(tx, userId, oldToken, memberToken, linkedBy, ct)`: deletes the `users` row (it must hold that token, else `InvalidOperationException`) and writes the `token_aliases` pointer. Both are used by `classes` (the extra-student link, `capabilities/extra-student-link.md`), the only code that deletes a `users` row besides account deletion; proved by `db/tests/LinkCommandsTests.cs` and `LinkMoveTests.cs`.
 
 ## Where things are
 
@@ -94,7 +95,7 @@ tools/contract-deletion.sh test|parity     # the deletion and debug-token Hurl f
 
 | View | Columns | Known readers |
 |---|---|---|
-| `v_users` | id, token, email, created_on, has_firebase_link, has_signed_in (`lastlogin` is set) | membership (`v_members`); email filters and token to id in classes reports, platform (access log: email) |
+| `v_users` | id, token, email, created_on, has_firebase_link (a uid that is not only white space: PHP trims it; migration `TrimFirebaseLink`), has_signed_in (`lastlogin` is set) | membership (`v_members`); email filters and token to id in classes reports, platform (access log: email); classes (the extra-student link and the roster flag) |
 | `v_completed_deletions` | token (distinct; the tokens of completed account deletions) | platform (feedback review: a sender whose deletion is complete reads "Former member") |
 | `v_token_aliases` | old_token, member_token | classes (from issue 169 part 3: an old number's member); `has_signed_in` of `v_users` is read there too |
 | `v_link_blockers` | token, user_id (null), source (`account_deletion_requests.token`, citext; a request of any status, completed or cancelled included; migration `PublishLinkBlockers`) | classes (the extra-student link, issue 169: a row for the extra student blocks the link) |
