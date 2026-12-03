@@ -13,7 +13,7 @@ namespace Tsr.Classes.Api.Features.AdminExtraStudentLinkPreview;
 // Slice: GET /admin/extra-students/{token}/link/{member_token} -> what linking an extra student to the member they really are would do: the member's card, the extra student's classes and every conflict. Changes nothing.
 // Order (PHP routes/student_link.php route_admin_extra_student_link_preview): no caller 401; students:link at any reach (403 "You do not have permission to do that", no code); the admin audit row; 30 previews an hour per caller
 // (429, the bucket student_link is the link's too; a preview the check refuses still counts); an empty reach (403 with code forbidden); then, in one read-only transaction, the check in PHP's order (domain/StudentLink.cs), the conflicts
-// (at most 500, domain/LinkConflicts.cs) and the answer (domain/LinkPreview.cs). A database failure is 500 "Nothing was changed". Reach: only "all" until issue 170 (domain/LinkReach.cs). Contract: spec/api.yaml.
+// (at most 500, domain/LinkConflicts.cs) and the answer (domain/LinkPreview.cs). A database failure is 500 "Nothing was changed". Reach: all, a gender or the assigned classes (domain/LinkReach.cs); a person outside it answers as one who does not exist. Contract: spec/api.yaml.
 
 internal static partial class AdminExtraStudentLinkPreviewSlice
 {
@@ -53,14 +53,15 @@ internal static partial class AdminExtraStudentLinkPreviewSlice
             return Problem.Detail(StatusCodes.Status429TooManyRequests, MemberLookup.Throttled);
         }
 
-        if (!LinkReaches.MayLinkIn(await LinkReaches.OfAsync(permissions, caller, ct)))
+        var reach = await LinkReaches.OfAsync(permissions, caller, ct);
+        if (reach is null)
         {
             return MemberLookup.Refusal(StatusCodes.Status403Forbidden, "You do not have permission to do that", "forbidden");
         }
 
         try
         {
-            return await PreviewAsync(source, MemberLookup.TokenOf(token), MemberLookup.TokenOf(member_token), ct);
+            return await PreviewAsync(source, reach, MemberLookup.TokenOf(token), MemberLookup.TokenOf(member_token), ct);
         }
         catch (Exception e) when (e is DbException or InvalidOperationException)
         {
@@ -69,10 +70,10 @@ internal static partial class AdminExtraStudentLinkPreviewSlice
         }
     }
 
-    private static async Task<IResult> PreviewAsync(NpgsqlDataSource source, int extraToken, int memberToken, CancellationToken ct)
+    private static async Task<IResult> PreviewAsync(NpgsqlDataSource source, LinkReach reach, int extraToken, int memberToken, CancellationToken ct)
     {
         await using var tx = await source.BeginAsync(ct);
-        var check = await StudentLink.CheckAsync(tx, extraToken, memberToken, ct);
+        var check = await StudentLink.CheckAsync(tx, reach, extraToken, memberToken, ct);
         if (check.Status != LinkStatus.Ok)
         {
             return StudentLink.Refusal(check.Status, isLink: false);

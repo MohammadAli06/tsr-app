@@ -110,6 +110,7 @@ MEMBERS=(
   "lk_gadmin=lk.902611@example.invalid"
   "lk_ladmin=lk.902612@example.invalid"
   "lk_coord=lk.902613@example.invalid"
+  "lk_coord2=lk.902617@example.invalid"
   "lk_plain=lk.902614@example.invalid"
 )
 
@@ -133,10 +134,6 @@ case "$SIDE" in
     test_sql < db/synthetic/classes-b5b-fixtures.sql
     test_sql < db/synthetic/classes-b5c-fixtures.sql
     test_sql < db/synthetic/classes-link-fixtures.sql
-    # Files named *-php-only.hurl pin what only PHP does (the narrower reaches of the extra-student link, until issue 170); they run on PHP only.
-    KEPT=()
-    for f in "${FILES[@]}"; do case "$f" in *-php-only.hurl) ;; *) KEPT+=("$f") ;; esac; done
-    FILES=("${KEPT[@]}")
     HOLDINGS_SQL="db/synthetic/classes-link-holdings.sql"
     holdings() { docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr; }
     MINT="tools/dev-auth/mint-token.sh"

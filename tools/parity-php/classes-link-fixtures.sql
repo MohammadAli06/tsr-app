@@ -3,10 +3,10 @@
  * there for the map of tokens, classes and scenarios). Loaded last by tools/classes-contract.sh before every run; a link removes the extra student and moves its rows, so it RESETS everything it owns: every
  * row of tokens 902600 to 902699 (the extra students are deleted and made again; the members and operators keep their accounts), classes 9811 to 9829, sessions 981101 to 981199, quizzes 982001 to 982009,
  * events 982101 to 982109, notifications 982451 to 982459, the class audit rows of those classes, the alias rows, the search outbox rows and the admin access rows the contract caused.
- * The coordinator 902613 is assigned class 9811 through a class_access row (the new API's rule is "gents classes of the city LkCity").
+ * The coordinator 902613 is assigned class 9811 through a class_access row (the new API's rule is "gents classes of the city LkCity"); 902617 is assigned 9811 and 9813 (the new API's rules: gents of LkCity, ladies of LkOther).
  */
 DELETE FROM outbound_messages WHERE channel = 'search' AND recipient BETWEEN 'person:902600' AND 'person:902699';
-DELETE FROM admin_access_log WHERE token BETWEEN 902601 AND 902616;
+DELETE FROM admin_access_log WHERE token BETWEEN 902601 AND 902617;
 DELETE FROM class_audit_log WHERE class_id BETWEEN 9811 AND 9829;
 DELETE FROM token_aliases WHERE old_token BETWEEN 902600 AND 902699;
 DELETE FROM user_notifications WHERE user_token BETWEEN 902600 AND 902699;
@@ -24,7 +24,7 @@ DELETE FROM class_attendance WHERE token BETWEEN 902600 AND 902699 OR session_id
 DELETE FROM class_sessions WHERE class_id BETWEEN 9811 AND 9829;
 DELETE FROM class_students WHERE token_no BETWEEN 902600 AND 902699 OR class_id BETWEEN 9811 AND 9829;
 DELETE FROM classes WHERE id BETWEEN 9811 AND 9829;
-DELETE FROM class_access WHERE token = 902613;
+DELETE FROM class_access WHERE token IN (902613, 902617);
 
 DELETE FROM users WHERE token BETWEEN 902641 AND 902699;
 
@@ -40,7 +40,7 @@ FROM (
   UNION ALL SELECT 902607, 'lk.902607@example.invalid' UNION ALL SELECT 902608, 'lk.902608@example.invalid' UNION ALL SELECT 902609, 'lk.902609@example.invalid'
   UNION ALL SELECT 902610, 'lk.902610@example.invalid' UNION ALL SELECT 902611, 'lk.902611@example.invalid' UNION ALL SELECT 902612, 'lk.902612@example.invalid'
   UNION ALL SELECT 902613, 'lk.902613@example.invalid' UNION ALL SELECT 902614, 'lk.902614@example.invalid' UNION ALL SELECT 902615, 'lk.902615@example.invalid'
-  UNION ALL SELECT 902616, 'lk.902616@example.invalid'
+  UNION ALL SELECT 902616, 'lk.902616@example.invalid' UNION ALL SELECT 902617, 'lk.902617@example.invalid'
   UNION ALL SELECT 902621, 'lk.902621@example.invalid' UNION ALL SELECT 902622, 'lk.902622@example.invalid' UNION ALL SELECT 902623, 'lk.902623@example.invalid'
   UNION ALL SELECT 902624, 'lk.902624@example.invalid' UNION ALL SELECT 902625, 'lk.902625@example.invalid' UNION ALL SELECT 902626, 'lk.902626@example.invalid'
   UNION ALL SELECT 902627, 'lk.902627@example.invalid' UNION ALL SELECT 902627, 'lk.902627.b@example.invalid'
@@ -49,7 +49,7 @@ WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.email = v.email);
 
 UPDATE users SET createdon = '2025-01-15 10:00:00', name = CONCAT('Lk Member ', token), mobile = CONCAT('+91000026', RIGHT(token, 4)),
   gender = CASE WHEN token IN (902612, 902625, 902633, 902616) THEN '2' WHEN token = 902626 THEN NULL ELSE '1' END,
-  roleid = CASE WHEN token <= 902610 THEN 1 WHEN token = 902611 THEN 3 WHEN token = 902612 THEN 4 WHEN token = 902613 THEN 5 ELSE 0 END,
+  roleid = CASE WHEN token <= 902610 THEN 1 WHEN token = 902611 THEN 3 WHEN token = 902612 THEN 4 WHEN token IN (902613, 902617) THEN 5 ELSE 0 END,
   city = CASE WHEN token BETWEEN 902621 AND 902627 THEN 'Pune' ELSE NULL END,
   country = CASE WHEN token BETWEEN 902621 AND 902627 THEN 'India' ELSE NULL END
 WHERE token BETWEEN 902601 AND 902639;
@@ -65,9 +65,11 @@ INSERT INTO users (token, email, roleid, createdon, name, gender, mobile, fireba
   (902657, 'lk.902657@example.invalid', 0, '2025-01-15 10:00:00', 'Lk Member 902657', '1', '', NULL, NULL),
   (902658, '902658@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902658', '1', '', 'lk-uid-902658', NULL), (902659, '902659@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902659', '1', '', NULL, NULL),
   (902661, '902661@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902661', '1', '', NULL, NULL), (902662, '902662@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902662', '1', '', NULL, NULL),
-  (902663, '902663@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902663', '2', '', NULL, NULL), (902664, '902664@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902664', '1', '', NULL, NULL);
+  (902663, '902663@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902663', '2', '', NULL, NULL), (902664, '902664@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902664', '1', '', NULL, NULL),
+  (902665, '902665@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902665', NULL, '', NULL, NULL), (902666, '902666@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902666', '1', '', NULL, NULL),
+  (902667, '902667@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902667', '2', '', NULL, NULL);
 
-INSERT INTO class_access (class_id, token) VALUES (9811, 902613);
+INSERT INTO class_access (class_id, token) VALUES (9811, 902613), (9811, 902617), (9813, 902617);
 
 INSERT INTO classes (id, code, language_id, link, name, class_level_id, started_on, teacher, gender, format, city, country, location, status, created_by) VALUES
   (9811, 'LK-G-811', 1, 'lklnk9811', 'Lk Class One', 3, '2025-09-01', 902615, 1, 'Offline', 'LkCity', 'India', 'Lk Hall', 'A', 902601),
@@ -108,7 +110,10 @@ INSERT INTO class_students (id, class_id, token_no, joined_on, mcq_admin, remove
   (982571, 9811, 902661, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
   (982572, 9811, 902662, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
   (982573, 9813, 902663, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
-  (982574, 9812, 902664, '2025-09-01', 0, NULL, NULL, NULL, 'A');
+  (982574, 9812, 902664, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982575, 9811, 902665, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982576, 9811, 902666, '2025-09-01', 0, '2025-10-01 00:00:00', 'Lk left', 902601, 'I'),
+  (982577, 9811, 902667, '2025-09-01', 0, NULL, NULL, NULL, 'A');
 UPDATE class_students SET created_at = CONCAT(joined_on, ' 08:00:00') WHERE class_id BETWEEN 9811 AND 9829;
 
 INSERT INTO class_sessions (id, class_id, teacher, conducted_on, conducted, duration, created_by, created_at) VALUES

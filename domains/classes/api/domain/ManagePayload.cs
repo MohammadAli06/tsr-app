@@ -67,7 +67,7 @@ internal static class ManagePayload
 
         var can = await ClassRoster.CanAsync(permissions, caller, classId, ct);
         var wireCan = can.ToWire();
-        wireCan["link"] = LinkReaches.MayLinkIn(await LinkReaches.OfAsync(permissions, caller, ct));
+        wireCan["link"] = LinkReaches.MayLinkIn(await LinkReaches.OfAsync(permissions, caller, ct), classId, rows[0].Gender);
         var payload = new Dictionary<string, object?>
         {
             ["class"] = ClassWire(rows[0], configuration),

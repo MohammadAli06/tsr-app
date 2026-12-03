@@ -172,13 +172,11 @@ public sealed class LinkMoveTests
         Assert.That(large.Body, Is.EqualTo("""{"detail":"Request body too large"}"""));
     }
 
-    // TC-LINK-R1-05
-    [TestCase(3)]
-    [TestCase(4)]
-    [TestCase(5)]
-    public async Task A_holder_of_the_gender_or_assigned_reach_is_logged_counted_and_refused_as_forbidden_before_the_model_checks(int role)
+    // TC-LINK-R1-05, TC-LINK-R1-01: an empty reach (a coordinator with no live assigned class) is refused as forbidden.
+    [Test]
+    public async Task A_coordinator_with_no_class_is_logged_counted_and_refused_as_forbidden_before_the_model_checks()
     {
-        await LinkKit.CallerAsync(Operator, role);
+        await LinkKit.CallerAsync(Operator, 5);
         await LinkKit.EnrolAsync(LinkKit.ClassA, LinkKit.Extra);
         var before = await RowsAsync();
 
@@ -190,14 +188,23 @@ public sealed class LinkMoveTests
         Assert.That(await RowsAsync(), Is.EqualTo(before));
     }
 
-    // TC-LINK-R7-01
-    [Test]
-    public async Task A_link_keeps_the_chosen_side_and_moves_everything_else()
+    // TC-LINK-R7-01, TC-LINK-R25-01: the same rows result whoever links (a super admin, a gents admin, a coordinator of class A).
+    [TestCase(1)]
+    [TestCase(3)]
+    [TestCase(5)]
+    public async Task A_link_keeps_the_chosen_side_and_moves_everything_else(int role)
     {
         var p = await SeedFullPairAsync();
         var (x, m) = (LinkKit.Extra, LinkKit.Member);
+        await LinkKit.SetGenderAsync(x, "1");
+        await LinkKit.CallerAsync(Operator, role);
+        if (role == 5)
+        {
+            await LinkKit.SetCityAsync(LinkKit.ClassA, "LkCity");
+            await LinkKit.AddCoordinatorRuleAsync(1, Operator, 1, "LkCity");
+        }
 
-        var reply = await LinkAsync(x, m, FullResolutions(p));
+        var reply = await LinkAsync(x, m, FullResolutions(p), Operator);
 
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
         Assert.That(reply.Body, Is.EqualTo($$"""{"linked":true,"memberToken":{{m}},"classIds":[{{LinkKit.ClassA}},{{LinkKit.ClassB}},{{LinkKit.ClassC}}]}"""));

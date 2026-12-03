@@ -2,7 +2,7 @@
  * What each linked member holds after the link contract, for the PHP parity stack's MariaDB (issue 169, LINK-Q1): the same lines, in the same format, as db/synthetic/classes-link-holdings.sql (read the header there).
  */
 CREATE TEMPORARY TABLE link_pairs (extra_token int, member_token int);
-INSERT INTO link_pairs VALUES (902641, 902621), (902642, 902622), (902643, 902623), (902644, 902625), (902645, 902626);
+INSERT INTO link_pairs VALUES (902641, 902621), (902642, 902622), (902643, 902623), (902644, 902625), (902645, 902626), (902661, 902631), (902662, 902632), (902663, 902633);
 
 SELECT line FROM (
   SELECT p.extra_token AS ord1, 1 AS ord2, s.id AS ord3,
