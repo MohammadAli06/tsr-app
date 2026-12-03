@@ -32,6 +32,7 @@ contract and database tests with fakes at outside services, never a real send.
 | Join and registration | open a join link, register for a class, parent invite | members, parents | yes | yes | redirects | built | Link paths must reach the app when it is served on the web |
 | Registrations | review, place, reject, download | admins, coordinators | yes | yes | | built | Downloads use phone files in the app |
 | Classes | list, create, edit, roster, bulk add, deactivate, transfer | admins, coordinators | yes | yes | | built | "Extra students" clean-up has no route: ask if still needed |
+| Extra-student link and claim link | preview and link an extra student to the member; share, read, open and accept a claim link | admins, coordinators; members | | app 1.7.0 | | built | The claim link's web page and app-link files stay on PHP's account host; iPhones do not open `/claim/*` in the app (PHP's file does not list it). Not checked whether the web app has the share action |
 | Teachers | list, training levels, import, look one up | admins | yes | yes | | built | |
 | Conduction | record and correct a session, attendance, recitation | teachers, class MCQ admins | yes | yes (queues offline) | | built | |
 | MCQs | write, publish, copy, print, paper answers, take, scores | teachers, students | yes | yes | | built | A printed sheet is a file in the app |

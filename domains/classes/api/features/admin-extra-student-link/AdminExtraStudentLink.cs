@@ -90,7 +90,7 @@ internal static partial class AdminExtraStudentLinkSlice
             return InvalidResolutionsAnswer();
         }
 
-        var request = new LinkMove.Request(MemberLookup.TokenOf(token), MemberLookup.TokenOf(member_token), caller.Token, resolutions, reach);
+        var request = new LinkMove.Request(MemberLookup.TokenOf(token), MemberLookup.TokenOf(member_token), caller.Token, resolutions, reach, null);
         return await TryLinkAsync(source, request, clock, log, ct);
     }
 

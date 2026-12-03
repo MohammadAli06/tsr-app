@@ -1373,7 +1373,7 @@ paths:
       operationId: shareExtraStudentClaim
       summary: Share a claim link for an extra student
       description: |
-        Planned (issue 177): answers 501 until built. students:link at any reach (403, no code; nothing logged), the admin audit row, 30 an hour per caller (429, "Too many lookups. Please wait a while and try again."; a refused or unknown share counts), an empty reach (403 code forbidden), an extra student outside the reach or not an extra student (404 not_extra_student), no public web base (500 "Nothing was changed"). Ends every open claim of the student (valid or waiting becomes cancelled) and makes one valid claim that lasts seven days. Answers {code, url, expiresAt}; expiresAt is a local date and time with a T and no zone, in UTC. Event: classes.student_claim_shared (never the code).
+        students:link at any reach (403, no code; nothing logged), the admin audit row, 30 an hour per caller (429, "Too many lookups. Please wait a while and try again."; a refused or unknown share counts), an empty reach (403 code forbidden), an extra student outside the reach or not an extra student (404 not_extra_student), no public web base (500 "Nothing was changed"). Ends every open claim of the student (valid or waiting becomes cancelled) and makes one valid claim that lasts seven days. Answers {code, url, expiresAt}; expiresAt is a local date and time with a T and no zone, in UTC. Event: classes.student_claim_shared (never the code).
       security:
         - memberToken: []
       parameters:
@@ -1399,7 +1399,7 @@ paths:
       operationId: getExtraStudentClaimState
       summary: The state of an extra student's newest claim link
       description: |
-        Planned (issue 177): answers 501 until built. The same guards as the share, with no rate limit. Answers {state, expiresAt, claimedByToken}: state is none (no claim, or the newest is used or cancelled), valid (expiresAt set), expired or waiting (claimedByToken set); the others are null. Changes nothing. A database failure is 500 "Nothing was changed".
+        The same guards as the share, with no rate limit. Answers {state, expiresAt, claimedByToken}: state is none (no claim, or the newest is used or cancelled), valid (expiresAt set), expired or waiting (claimedByToken set); the others are null. Changes nothing. A database failure is 500 "Nothing was changed".
       security:
         - memberToken: []
       parameters:
@@ -1425,7 +1425,7 @@ paths:
       operationId: openClaim
       summary: What a claim link shows the member who opens it
       description: |
-        Planned (issue 177): answers 501 until built. Any signed-in member; 60 an hour per caller (429, "Too many tries. Please wait a while and try again."; counted before the code is read). Answers {state, extra}: state is not_found (a code that is not 32 lower-case hex characters, or unknown), expired, used (a claim waiting for someone else too), cancelled, waiting (the caller's own), refused (the sharer lost the reach, the extra student or the caller cannot be linked, or the caller has no known gender or number) or valid. Only valid carries extra {name, classes: [{id, code, name, current}]} (at most 50). Changes nothing. A database failure is 500 "Please try again".
+        Any signed-in member; 60 an hour per caller (429, "Too many tries. Please wait a while and try again."; counted before the code is read). Answers {state, extra}: state is not_found (a code that is not 32 lower-case hex characters, or unknown), expired, used (a claim waiting for someone else too), cancelled, waiting (the caller's own), refused (the sharer lost the reach, the extra student or the caller cannot be linked, or the caller has no known gender or number) or valid. Only valid carries extra {name, classes: [{id, code, name, current}]} (at most 50). Changes nothing. A database failure is 500 "Please try again".
       security:
         - memberToken: []
       parameters:
@@ -1444,7 +1444,7 @@ paths:
       operationId: acceptClaim
       summary: Take over an extra student's history with a claim link
       description: |
-        Planned (issue 177): answers 501 until built. Any signed-in member; 20 an hour per caller (429). 422 not_registered for a caller whose number is 0 or below (before the code is read). Runs the extra-student link as the sharer, so the sharer's reach and every check of the link apply; a clash of records parks the claim as waiting for a super admin. Answers {state}: linked or waiting. Otherwise {detail, code}: 404 not_found, 410 expired, used or cancelled, 409 refused, 422 not_registered. A database failure is 500 "Nothing was changed". Events: classes.student_linked, classes.student_claim_waiting.
+        Any signed-in member; 20 an hour per caller (429). 422 not_registered for a caller whose number is 0 or below (before the code is read). Runs the extra-student link as the sharer, so the sharer's reach and every check of the link apply; a clash of records parks the claim as waiting for a super admin. Answers {state}: linked or waiting. Otherwise {detail, code}: 404 not_found, 410 expired, used or cancelled, 409 refused, 422 not_registered. A database failure is 500 "Nothing was changed". Events: classes.student_linked, classes.student_claim_waiting.
       security:
         - memberToken: []
       parameters:

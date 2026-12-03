@@ -499,10 +499,10 @@ Regression guards (pass before, must still pass): TC-CLAIM-R13-01, R13-02, TC-LI
 | Repo rules (table, routes, JSON, pool) | X-01 to X-05 |
 
 The gates ("Done means"):
-- [ ] `dotnet build TsrApp.slnx` has zero warnings.
-- [ ] `dotnet test domains/classes/api/tests` and `dotnet test hosts/api/tests` pass.
-- [ ] `dotnet test db/tests` passes, at least `Claim*`, `LinkClaims`, every `Link*` class and `PlannedRoutesTests`.
-- [ ] `tools/classes-contract.sh parity` passes, then `tools/classes-contract.sh test`; the two `link-holdings.txt` files are identical.
+- [x] `dotnet build TsrApp.slnx` has zero warnings.
+- [x] `dotnet test domains/classes/api/tests` and `dotnet test hosts/api/tests` pass.
+- [x] `dotnet test db/tests` passes, at least `Claim*`, `LinkClaims`, every `Link*` class and `PlannedRoutesTests`.
+- [x] `tools/classes-contract.sh parity` passes, then `tools/classes-contract.sh test`; the two `link-holdings.txt` files are identical.
 - [ ] `flutter analyze hosts/app shared/app domains/platform/app` is clean (no Flutter change expected).
 
 ## Living documents
@@ -551,26 +551,26 @@ Feature 1:
   - the two gateway blocks;
   - `api.yaml`.
   `hosts/api/tests` green.
-- [ ] 7a. Fixtures: the claim rows in both `classes-link-fixtures.sql` files (header map, the reset lines); the eight aliases; the holdings pairs and claim block on both sides. `tools/classes-contract.sh parity --prepare` and `test --prepare` both load cleanly.
-- [ ] 7b. PHP first: the four claim Hurl files, and section 14 of `extra-student-link.hurl` with its header's call counts (`lk_op1` plus 2). `tools/classes-contract.sh parity` passes. Name in the PR any expected value PHP corrected.
-- [ ] 8. Share and state tests: `ClaimKit.cs`, `ClaimShareTests.cs`, `ClaimStateTests.cs`, `ClaimRaceTests.cs` with R7-01 only, the share and state cases of `ClaimFailureTests.cs`. See each fail on 501 (R13 guards pass).
-- [ ] 9. Share and state slices:
+- [x] 7a. Fixtures: the claim rows in both `classes-link-fixtures.sql` files (header map, the reset lines); the eight aliases; the holdings pairs and claim block on both sides. `tools/classes-contract.sh parity --prepare` and `test --prepare` both load cleanly.
+- [x] 7b. PHP first: the four claim Hurl files, and section 14 of `extra-student-link.hurl` with its header's call counts (`lk_op1` plus 2). `tools/classes-contract.sh parity` passes. Name in the PR any expected value PHP corrected.
+- [x] 8. Share and state tests: `ClaimKit.cs`, `ClaimShareTests.cs`, `ClaimStateTests.cs`, `ClaimRaceTests.cs` with R7-01 only, the share and state cases of `ClaimFailureTests.cs`. See each fail on 501 (R13 guards pass).
+- [x] 9. Share and state slices:
   - `StudentLink.ClaimAccessAsync`, `StudentClaims` reads;
   - the two slices, their JSON registrations (X-03), their catalog rows `built`, their lines out of `Planned.cs`.
   Task 8's tests green; R7-01 green.
-- [ ] 10. Open and accept tests: `ClaimOpenTests.cs`, `ClaimAcceptTests.cs`, `ClaimRaceTests.cs` (R27-01), the rest of `ClaimFailureTests.cs` (R29, R30-01), X-05; `LinkMoveTests.RowsAsync` moves to `LinkKit` (for R22-01; `LinkMoveTests` stays green). See each fail on 501.
-- [ ] 11a. The open slice: the sharer's reach, the view. The open cases green.
-- [ ] 11b. The accept:
+- [x] 10. Open and accept tests: `ClaimOpenTests.cs`, `ClaimAcceptTests.cs`, `ClaimRaceTests.cs` (R27-01), the rest of `ClaimFailureTests.cs` (R29, R30-01), X-05; `LinkMoveTests.RowsAsync` moves to `LinkKit` (for R22-01; `LinkMoveTests` stays green). See each fail on 501.
+- [x] 11a. The open slice: the sharer's reach, the view. The open cases green.
+- [x] 11b. The accept:
   - `LinkMove` with a claim (`UseAsync`, `MemberGenderUnknown`);
   - `WaitAsync`, `UnavailableStateAsync`;
   - the accept slice;
   - delete `Planned.cs`; every row `built`.
   Every db test, `hosts/api/tests` green.
-- [ ] 12. New side: `tools/classes-contract.sh test`; diff the holdings (Q1-02). Restart both APIs before a second run in the hour.
-- [ ] 13. Living documents (section above, without the deployment row) and the slices' header comments. Run every gate; record the results in the PR.
+- [x] 12. New side: `tools/classes-contract.sh test`; diff the holdings (Q1-02). Restart both APIs before a second run in the hour.
+- [x] 13. Living documents (section above, without the deployment row) and the slices' header comments. Run every gate; record the results in the PR.
 
 Feature 2:
-- [ ] 14. `docs/deployment.md:39` row for `TSR_PUBLIC_WEB_BASE`, and the claim capability's §6 lines on PHP's page and files. Check TC-CLAIM-R31-01 to R33-01 by reading the PHP files again at the commit the PR names.
+- [x] 14. `docs/deployment.md:39` row for `TSR_PUBLIC_WEB_BASE`, and the claim capability's §6 lines on PHP's page and files. Check TC-CLAIM-R31-01 to R33-01 by reading the PHP files again at the commit the PR names.
 
 ## Open questions for the owner
 

@@ -10,12 +10,12 @@ using Tsr.Shared.Api;
 namespace Tsr.Classes.Api.Domain;
 
 /// <summary>
-/// The extra-student link's move (PHP <c>StudentLinkModel::linkLocked</c>): the locks, the checks, the conflicts and the writes, in one transaction. Shared by the link slice and, later, the claim's accept (domains/CLAUDE.md rule 1: a slice never calls a slice).
+/// The extra-student link's move (PHP <c>StudentLinkModel::linkLocked</c>): the locks, the checks, the conflicts and the writes, in one transaction. Shared by the link slice and the claim's accept (domains/CLAUDE.md rule 1: a slice never calls a slice). With a claim code (the accept) the claim is used under the locks before anything is checked, a member with no known gender is refused, no preview is built and the claim is not closed again.
 /// A status other than Ok changes nothing: the transaction is rolled back.
 /// </summary>
 internal static class LinkMove
 {
-    internal sealed record Request(int ExtraToken, int MemberToken, int OperatorToken, IReadOnlyList<Resolution> Resolutions, LinkReach Reach);
+    internal sealed record Request(int ExtraToken, int MemberToken, int OperatorToken, IReadOnlyList<Resolution> Resolutions, LinkReach Reach, string? Claim);
 
     internal sealed record Outcome(LinkStatus Status, LinkPreview.Preview? Preview, IReadOnlyList<int> ClassIds);
 
@@ -42,7 +42,7 @@ internal static class LinkMove
     {
         var userIds = await UserIdsAsync(source, request, ct);
         await using var tx = await source.BeginAsync(ct);
-        var prepared = await PrepareAsync(tx, request, userIds, ct);
+        var prepared = await PrepareAsync(tx, request, userIds, clock, ct);
         if (prepared.Status != LinkStatus.Ok)
         {
             return new Outcome(prepared.Status, prepared.Preview, []);
@@ -61,7 +61,7 @@ internal static class LinkMove
             ct);
 
     // The locks and the checks, all under the locks (PHP linkLocked up to resolvesExactly). A refusal here changes nothing.
-    private static async Task<Prepared> PrepareAsync(DbTx tx, Request request, IReadOnlyList<int> userIds, CancellationToken ct)
+    private static async Task<Prepared> PrepareAsync(DbTx tx, Request request, IReadOnlyList<int> userIds, TimeProvider clock, CancellationToken ct)
     {
         await tx.ExecuteAsync($"set local lock_timeout = '5s'", ct);
         var tokens = new[] { request.ExtraToken, request.MemberToken }.Where(t => t > 0).Distinct().Order().ToList();
@@ -84,10 +84,21 @@ internal static class LinkMove
 
         await IdentityCommands.LockUsersAsync(tx, userIds, ct);
 
+        // PHP linkLocked: first, so a claim that was cancelled or expired meanwhile stops everything.
+        if (request.Claim is not null && !await StudentClaims.UseAsync(tx, request.Claim, request.ExtraToken, request.MemberToken, clock.GetUtcNow(), ct))
+        {
+            return new Prepared(LinkStatus.ClaimUnavailable, null, null);
+        }
+
         var check = await StudentLink.CheckAsync(tx, request.Reach, request.ExtraToken, request.MemberToken, ct);
         if (check.Status != LinkStatus.Ok)
         {
             return new Prepared(check.Status, null, null);
+        }
+
+        if (request.Claim is not null && check.Member!.Gender is null)
+        {
+            return new Prepared(LinkStatus.MemberGenderUnknown, null, null);
         }
 
         var conflicts = await LinkConflicts.ReadAsync(tx, request.ExtraToken, request.MemberToken, ct);
@@ -98,7 +109,7 @@ internal static class LinkMove
 
         if (!LinkResolutions.ResolvesExactly(conflicts, request.Resolutions))
         {
-            var preview = await LinkPreview.BuildAsync(tx, check, conflicts, ct);
+            var preview = request.Claim is null ? await LinkPreview.BuildAsync(tx, check, conflicts, ct) : null;
             return new Prepared(LinkStatus.RecordsChanged, preview, null);
         }
 
@@ -123,7 +134,11 @@ internal static class LinkMove
         await IdentityCommands.RetireMemberAsync(tx, extra.UserId, from, to, request.OperatorToken, ct);
         await WriteAuditAsync(tx, classIds, from, to, request.OperatorToken, ct);
 
-        await StudentClaims.CloseAsync(tx, from, to, clock.GetUtcNow(), ct);
+        if (request.Claim is null)
+        {
+            await StudentClaims.CloseAsync(tx, from, to, clock.GetUtcNow(), ct);
+        }
+
         var linked = new StudentLinked(from, to, classIds, request.OperatorToken);
         await Outbox.WriteAsync(tx, "classes.student_linked", linked, ClassesJson.Default.StudentLinked, clock, ct);
         return classIds;

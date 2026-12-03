@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Npgsql;
 using Tsr.Shared.Api;
 
 namespace Tsr.Classes.Api.Domain;
@@ -15,6 +16,12 @@ internal enum ClaimStep
 
 /// <summary>A claim row as the routes read it.</summary>
 internal sealed record ClaimRow(int Id, string Code, int ExtraToken, int CreatedBy, string Status, DateTimeOffset ExpiresAt, int? ClaimedByToken);
+
+/// <summary>The event written when a claim link is shared. It never holds the code.</summary>
+internal sealed record StudentClaimShared(int ClaimId, int ExtraToken, int SharedBy);
+
+/// <summary>The event written when a member's accept parks the claim for a super admin. It never holds the code.</summary>
+internal sealed record StudentClaimWaiting(int ClaimId, int ExtraToken, int MemberToken);
 
 /// <summary>An accept that does not end in a link or a wait: PHP's status and text (routes/student_claims.php).</summary>
 internal sealed record ClaimRefusal(int Status, string Detail);
@@ -80,6 +87,88 @@ internal static partial class StudentClaims
         LinkStatus.ClaimUnavailable => ClaimStep.Unavailable,
         _ => ClaimStep.Refused,
     };
+
+    private static ClaimRow Read(DbRow row) =>
+        new(row.Int("Id"), row.Text("Code"), row.Int("ExtraToken"), row.Int("CreatedBy"), row.Text("Status"), row.Instant("ExpiresAt"), row.IntOrNull("ClaimedByToken"));
+
+    /// <summary>The extra student's newest claim (the highest id), or null.</summary>
+    public static async Task<ClaimRow?> NewestAsync(DbTx tx, int extraToken, CancellationToken ct)
+    {
+        var rows = await tx.ListAsync(
+            $"""select id as "Id", code as "Code", extra_token as "ExtraToken", created_by as "CreatedBy", status as "Status", expires_at as "ExpiresAt", claimed_by_token as "ClaimedByToken" from classes.student_claims where extra_token = {extraToken} order by id desc limit 1""",
+            Read,
+            ct);
+        return rows.Count == 0 ? null : rows[0];
+    }
+
+    /// <summary>The claim holding the code, or null for a malformed or unknown code (PHP <c>claimByCode</c>).</summary>
+    public static async Task<ClaimRow?> ByCodeAsync(NpgsqlDataSource source, string code, CancellationToken ct)
+    {
+        if (!IsCode(code))
+        {
+            return null;
+        }
+
+        var rows = await source.ListAsync(
+            $"""select id as "Id", code as "Code", extra_token as "ExtraToken", created_by as "CreatedBy", status as "Status", expires_at as "ExpiresAt", claimed_by_token as "ClaimedByToken" from classes.student_claims where code = {code}::citext limit 1""",
+            Read,
+            ct);
+        return rows.Count == 0 ? null : rows[0];
+    }
+
+    /// <summary>The member number of a user id, or null when the user is gone (PHP <c>tokenOfUser</c> also answers null for a number of 0 or below: the accept checks that).</summary>
+    public static async Task<int?> TokenOfUserAsync(NpgsqlDataSource source, int userId, CancellationToken ct)
+    {
+        var tokens = await source.ListAsync($"""select token as "Value" from identity.v_users where id = {userId} limit 1""", row => row.Int("Value"), ct);
+        return tokens.Count == 0 ? null : tokens[0];
+    }
+
+    /// <summary>PHP <c>useClaim</c>: marks the claim used by the member, only while it is still valid and unexpired, for this extra student. True when one row changed. Runs in the move's transaction, under its locks.</summary>
+    public static async Task<bool> UseAsync(DbTx tx, string code, int extraToken, int memberToken, DateTimeOffset now, CancellationToken ct) =>
+        await tx.ExecuteAsync(
+            $"update classes.student_claims set status = 'used', claimed_by_token = {memberToken}, updated_at = {now} where code = {code}::citext and extra_token = {extraToken} and status = 'valid' and expires_at > {now}",
+            ct) == 1;
+
+    /// <summary>PHP <c>wait</c>: the claim waits for a super admin, unless it stopped being valid meanwhile (then why it cannot be used is the answer). Its own short transaction, with its event.</summary>
+    public static async Task<string> WaitAsync(NpgsqlDataSource source, string code, int memberToken, TimeProvider clock, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        if (await TryParkAsync(source, code, memberToken, now, clock, ct))
+        {
+            return "waiting";
+        }
+
+        return await UnavailableStateAsync(source, code, now, ct);
+    }
+
+    private static async Task<bool> TryParkAsync(NpgsqlDataSource source, string code, int memberToken, DateTimeOffset now, TimeProvider clock, CancellationToken ct)
+    {
+        await using var tx = await source.BeginAsync(ct);
+        var parked = await tx.ListAsync(
+            $"""
+                update classes.student_claims set status = 'waiting', claimed_by_token = {memberToken}, updated_at = {now}
+                where code = {code}::citext and status = 'valid' and expires_at > {now}
+                returning id as "Id", extra_token as "ExtraToken"
+                """,
+            row => new StudentClaimWaiting(row.Int("Id"), row.Int("ExtraToken"), memberToken),
+            ct);
+        if (parked.Count != 1)
+        {
+            return false;
+        }
+
+        await Outbox.WriteAsync(tx, "classes.student_claim_waiting", parked[0], ClassesJson.Default.StudentClaimWaiting, clock, ct);
+        await tx.CommitAsync(ct);
+        return true;
+    }
+
+    /// <summary>PHP <c>unavailableState</c>: why a claim could not be used, read after the attempt rolled back. Anything but expired, used, cancelled or waiting reads as expired.</summary>
+    public static async Task<string> UnavailableStateAsync(NpgsqlDataSource source, string code, DateTimeOffset now, CancellationToken ct)
+    {
+        var row = await ByCodeAsync(source, code, ct);
+        var state = row is null ? "expired" : StateOf(row.Status, row.ExpiresAt, now);
+        return state is "expired" or "used" or "cancelled" or "waiting" ? state : "expired";
+    }
 
     /// <summary>PHP <c>closeClaims</c>: an admin's link of the extra student ends every open claim of it, used by the member linked to (even over the member whose claim was waiting). Runs in the link's transaction.</summary>
     public static Task CloseAsync(DbTx tx, int extraToken, int memberToken, DateTimeOffset now, CancellationToken ct) =>

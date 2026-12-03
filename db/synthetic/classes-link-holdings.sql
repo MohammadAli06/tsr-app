@@ -1,10 +1,10 @@
 /*
  * What each linked member holds after the link contract, for the new API's database (issue 169, LINK-Q1). tools/classes-contract.sh prints it after the Hurl run into build/<side>/link-holdings.txt;
  * tools/parity-php/classes-link-holdings.sql prints the same lines for PHP, so the two files can be diffed. One line per row: the pair, the kind, the row id and the fields that matter (never a time that a run stamps).
- * The pairs are the ones extra-student-link.hurl links: 902641 to 902621, 902642 to 902622, 902643 to 902623, 902644 to 902625, 902645 to 902626, and the three of section 13 (issue 170): 902661 to 902631, 902662 to 902632, 902663 to 902633.
+ * The pairs are the ones extra-student-link.hurl links: 902641 to 902621, 902642 to 902622, 902643 to 902623, 902644 to 902625, 902645 to 902626, and the three of section 13 (issue 170): 902661 to 902631, 902662 to 902632, 902663 to 902633, and three of the claim link (issue 177): 902681 to 902671 (an accept), 902687 to 902679 and 902688 to 902670 (section 14). The twelfth block prints each claim of the extra students 902670 to 902698 (the sharer as a token: user ids differ by side).
  */
 CREATE TEMP TABLE link_pairs (extra_token int, member_token int);
-INSERT INTO link_pairs VALUES (902641, 902621), (902642, 902622), (902643, 902623), (902644, 902625), (902645, 902626), (902661, 902631), (902662, 902632), (902663, 902633);
+INSERT INTO link_pairs VALUES (902641, 902621), (902642, 902622), (902643, 902623), (902644, 902625), (902645, 902626), (902661, 902631), (902662, 902632), (902663, 902633), (902681, 902671), (902687, 902679), (902688, 902670);
 
 SELECT line FROM (
   SELECT p.extra_token AS ord1, 1 AS ord2, s.id AS ord3,
@@ -43,4 +43,8 @@ SELECT line FROM (
   UNION ALL
   SELECT p.extra_token, 11, l.id, 'pair ' || p.extra_token || '->' || p.member_token || ' audit class=' || l.class_id || ' action=' || l.action || ' details=' || l.details || ' by=' || l.performed_by
   FROM link_pairs p JOIN classes.class_audit_log l ON l.details::text LIKE '%"fromToken":' || p.extra_token || ',%'
+  UNION ALL
+  SELECT c.extra_token, 12, 0, 'claim code=' || c.code::text || ' extra=' || c.extra_token || ' status=' || c.status::text || ' claimed_by=' || coalesce(c.claimed_by_token::text, 'null')
+    || ' by=' || coalesce((SELECT u.token::text FROM identity.users u WHERE u.id = c.created_by), 'null')
+  FROM classes.student_claims c WHERE c.extra_token BETWEEN 902670 AND 902698
 ) x ORDER BY ord1, ord2, ord3, line;

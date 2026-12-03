@@ -113,6 +113,13 @@ internal static class StudentLink
         return new LinkCheck(LinkStatus.Ok, extra, member);
     }
 
+    /// <summary>PHP <c>claimAccess</c> (after the reach is known): may the operator share a claim link for this person. False for a member, an unknown token, a token two accounts hold and an extra student outside the reach.</summary>
+    public static async Task<bool> ClaimAccessAsync(DbTx tx, LinkReach reach, int extraToken, CancellationToken ct)
+    {
+        var extra = await PersonAsync(tx, extraToken, ct);
+        return extra is not null && IsExtra(extra) && !await ExtraOutsideReachAsync(tx, reach, extra, ct);
+    }
+
     // PHP extraOutsideReach: true when the extra student is outside the reach. No gender is outside every reach but all; a gender reach looks at the gender, a coordinator's at the classes the student is in now.
     private static async Task<bool> ExtraOutsideReachAsync(DbTx tx, LinkReach reach, LinkPerson extra, CancellationToken ct)
     {

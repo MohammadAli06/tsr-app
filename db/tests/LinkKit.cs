@@ -97,6 +97,31 @@ internal static class LinkKit
         return string.Join(", ", counts);
     }
 
+    // Every row, as text, of every table the link reads or writes that holds either person (the extra student 916401 and the member 916402), and the class audit rows and the classes' events: the comparison of "unchanged".
+    public static async Task<string> RowsAsync()
+    {
+        var ids = $"(select id from identity.users where token in ({LinkKit.Extra}, {LinkKit.Member}))";
+        var tokens = $"({LinkKit.Extra}, {LinkKit.Member})";
+        (string Table, string Where)[] parts =
+        [
+            ("identity.users", $"token in {tokens}"), ("identity.token_aliases", $"old_token in {tokens} or member_token in {tokens}"),
+            ("membership.member_profiles", $"user_id in {ids}"), ("access.user_roles", $"user_id in {ids}"),
+            ("membership.class_registrations", $"token in {tokens}"), ("classes.class_students", $"token_no in {tokens}"),
+            ("classes.class_attendance", $"token in {tokens}"), ("classes.class_events_registration", $"token in {tokens}"),
+            ("classes.student_transfers", $"token_no in {tokens}"), ("assessment.spot_quiz_submissions", $"token in {tokens}"),
+            ("assessment.spot_quiz_responses", $"token in {tokens}"), ("notifications.user_notifications", $"user_token in {tokens}"),
+            ("classes.class_audit_log", "true"), ("platform.outbox", "event_type like 'classes.%'"),
+        ];
+        var text = new List<string>();
+        foreach (var (table, where) in parts)
+        {
+            text.Add(table + ": " + await TestDatabase.ScalarAsync<string>(
+                $"select coalesce(string_agg(t::text, ' | ' order by t::text), '') from {table} t where {where}", TestDatabase.OwnerConnection));
+        }
+
+        return string.Join("\n", text);
+    }
+
     public static async Task<int> CallerAsync(int token, int role)
     {
         var id = await MembershipTestKit.AddMemberAsync(token, "Link Caller " + token, "1");

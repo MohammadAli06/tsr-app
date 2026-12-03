@@ -108,31 +108,6 @@ public sealed class LinkMoveTests
     private static string FullResolutions(Pair p) => Resolutions(
         ("membership", LinkKit.ClassA, "member"), ("attendance", p.Session1, "member"), ("registration", LinkKit.ClassA, "extra"), ("event", p.Event1, "extra"), ("quiz", Quiz1, "member"));
 
-    // Every row, as text, of every table the link reads or writes that holds either person: the comparison of "unchanged".
-    private static async Task<string> RowsAsync()
-    {
-        var ids = $"(select id from identity.users where token in ({LinkKit.Extra}, {LinkKit.Member}))";
-        var tokens = $"({LinkKit.Extra}, {LinkKit.Member})";
-        (string Table, string Where)[] parts =
-        [
-            ("identity.users", $"token in {tokens}"), ("identity.token_aliases", $"old_token in {tokens} or member_token in {tokens}"),
-            ("membership.member_profiles", $"user_id in {ids}"), ("access.user_roles", $"user_id in {ids}"),
-            ("membership.class_registrations", $"token in {tokens}"), ("classes.class_students", $"token_no in {tokens}"),
-            ("classes.class_attendance", $"token in {tokens}"), ("classes.class_events_registration", $"token in {tokens}"),
-            ("classes.student_transfers", $"token_no in {tokens}"), ("assessment.spot_quiz_submissions", $"token in {tokens}"),
-            ("assessment.spot_quiz_responses", $"token in {tokens}"), ("notifications.user_notifications", $"user_token in {tokens}"),
-            ("classes.class_audit_log", "true"), ("platform.outbox", "event_type like 'classes.%'"),
-        ];
-        var text = new List<string>();
-        foreach (var (table, where) in parts)
-        {
-            text.Add(table + ": " + await TestDatabase.ScalarAsync<string>(
-                $"select coalesce(string_agg(t::text, ' | ' order by t::text), '') from {table} t where {where}", TestDatabase.OwnerConnection));
-        }
-
-        return string.Join("\n", text);
-    }
-
     private static Task<long> CountAsync(string table, string where) => MembershipTestKit.CountAsync(table, where);
 
     private static string ClassIds(MembershipTestKit.Reply reply) => reply.Json!["classIds"]!.ToJsonString();
@@ -143,7 +118,7 @@ public sealed class LinkMoveTests
     public async Task The_link_refuses_callers_without_the_permission_before_reading_the_body(bool anonymous)
     {
         await LinkKit.CallerAsync(Operator, 0);
-        var before = await RowsAsync();
+        var before = await LinkKit.RowsAsync();
 
         var reply = anonymous
             ? await kit.SendUnsignedAsync(HttpMethod.Post, LinkKit.Path(LinkKit.Extra, LinkKit.Member), "not json")
@@ -157,7 +132,7 @@ public sealed class LinkMoveTests
 
         Assert.That(await CountAsync("platform.admin_access_log", "true"), Is.Zero);
         Assert.That(kit.Service<MemberRateLimit>().TrackedMembers, Is.Zero);
-        Assert.That(await RowsAsync(), Is.EqualTo(before));
+        Assert.That(await LinkKit.RowsAsync(), Is.EqualTo(before));
     }
 
     [Test]
@@ -178,14 +153,14 @@ public sealed class LinkMoveTests
     {
         await LinkKit.CallerAsync(Operator, 5);
         await LinkKit.EnrolAsync(LinkKit.ClassA, LinkKit.Extra);
-        var before = await RowsAsync();
+        var before = await LinkKit.RowsAsync();
 
         var reply = await LinkAsync(LinkKit.Extra, LinkKit.Member, Resolutions([.. Enumerable.Repeat(("quiz", 1, "member"), 501)]), Operator);
 
         LinkKit.AssertCoded(reply, HttpStatusCode.Forbidden, Forbidden, "forbidden");
         Assert.That(await CountAsync("platform.admin_access_log", $"token = {Operator}"), Is.EqualTo(1));
         Assert.That(kit.Service<MemberRateLimit>().TrackedMembers, Is.EqualTo(1));
-        Assert.That(await RowsAsync(), Is.EqualTo(before));
+        Assert.That(await LinkKit.RowsAsync(), Is.EqualTo(before));
     }
 
     // TC-LINK-R7-01, TC-LINK-R25-01: the same rows result whoever links (a super admin, a gents admin, a coordinator of class A).
@@ -355,7 +330,7 @@ public sealed class LinkMoveTests
             _ => Resolutions(a, b, b),
         };
         var preview = await PreviewAsync(LinkKit.Extra, LinkKit.Member);
-        var before = await RowsAsync();
+        var before = await LinkKit.RowsAsync();
 
         var reply = await LinkAsync(LinkKit.Extra, LinkKit.Member, body);
 
@@ -363,7 +338,7 @@ public sealed class LinkMoveTests
         Assert.That(reply.Json!["detail"]!.GetValue<string>(), Is.EqualTo("The records changed. Check the new list and choose again."));
         Assert.That(reply.Json["code"]!.GetValue<string>(), Is.EqualTo("records_changed"));
         Assert.That(reply.Json["preview"]!.ToJsonString(), Is.EqualTo(preview.Json!.ToJsonString()));
-        Assert.That(await RowsAsync(), Is.EqualTo(before));
+        Assert.That(await LinkKit.RowsAsync(), Is.EqualTo(before));
     }
 
     // TC-LINK-R10-03
@@ -372,27 +347,27 @@ public sealed class LinkMoveTests
     public async Task Over_500_choices_or_an_unknown_kind_are_422_after_the_log_and_a_bad_shape_before_it(int count, string kind)
     {
         await LinkKit.EnrolAsync(LinkKit.ClassA, LinkKit.Extra);
-        var before = await RowsAsync();
+        var before = await LinkKit.RowsAsync();
 
         var reply = await LinkAsync(LinkKit.Extra, LinkKit.Member, Resolutions([.. Enumerable.Repeat((kind, 1, "member"), count)]));
 
         LinkKit.AssertCoded(reply, HttpStatusCode.UnprocessableEntity, "resolutions must be a list of kind, itemId and keep", "invalid_resolutions");
         Assert.That(await CountAsync("platform.admin_access_log", "true"), Is.EqualTo(1));
         Assert.That(kit.Service<MemberRateLimit>().TrackedMembers, Is.EqualTo(1));
-        Assert.That(await RowsAsync(), Is.EqualTo(before));
+        Assert.That(await LinkKit.RowsAsync(), Is.EqualTo(before));
     }
 
     [Test]
     public async Task A_bad_shape_is_422_before_the_log_and_is_not_counted()
     {
-        var before = await RowsAsync();
+        var before = await LinkKit.RowsAsync();
 
         var reply = await LinkAsync(LinkKit.Extra, LinkKit.Member, """{"resolutions":"x"}""");
 
         LinkKit.AssertCoded(reply, HttpStatusCode.UnprocessableEntity, "resolutions must be a list of kind, itemId and keep", "invalid_resolutions");
         Assert.That(await CountAsync("platform.admin_access_log", "true"), Is.Zero);
         Assert.That(kit.Service<MemberRateLimit>().TrackedMembers, Is.Zero);
-        Assert.That(await RowsAsync(), Is.EqualTo(before));
+        Assert.That(await LinkKit.RowsAsync(), Is.EqualTo(before));
     }
 
     // TC-LINK-R10-04
@@ -402,12 +377,12 @@ public sealed class LinkMoveTests
         await TestDatabase.ExecuteAsync(
             "insert into classes.class_students (class_id, token_no, joined_on, status) "
             + $"select g, t, date '2026-01-01', 'A' from generate_series(917000, 917500) g, (values ({LinkKit.Extra}), ({LinkKit.Member})) v(t)");
-        var before = await RowsAsync();
+        var before = await LinkKit.RowsAsync();
 
         var reply = await LinkAsync(LinkKit.Extra, LinkKit.Member, Resolutions([.. Enumerable.Range(917000, 500).Select(i => ("membership", i, "member"))]));
 
         LinkKit.AssertCoded(reply, HttpStatusCode.UnprocessableEntity, "There are too many conflicting records to choose between", "too_many_conflicts");
-        Assert.That(await RowsAsync(), Is.EqualTo(before));
+        Assert.That(await LinkKit.RowsAsync(), Is.EqualTo(before));
     }
 
     // TC-LINK-R11-01
@@ -425,12 +400,12 @@ public sealed class LinkMoveTests
             _ => "firebase_uid = 'uid-became-real'",
         };
         await TestDatabase.ExecuteAsync($"update identity.users set {set} where token = {LinkKit.Extra}");
-        var before = await RowsAsync();
+        var before = await LinkKit.RowsAsync();
 
         var reply = await LinkAsync(LinkKit.Extra, LinkKit.Member, Resolutions());
 
         LinkKit.AssertCoded(reply, HttpStatusCode.Conflict, NotExtra, "not_extra_student");
-        Assert.That(await RowsAsync(), Is.EqualTo(before));
+        Assert.That(await LinkKit.RowsAsync(), Is.EqualTo(before));
     }
 
     public static IEnumerable<TestCaseData> Refusals() =>
@@ -455,12 +430,12 @@ public sealed class LinkMoveTests
             await TestDatabase.ExecuteAsync(setup);
         }
 
-        var before = await RowsAsync();
+        var before = await LinkKit.RowsAsync();
 
         var reply = await LinkAsync(extra, member, Resolutions());
 
         LinkKit.AssertCoded(reply, status, detail, code);
-        Assert.That(await RowsAsync(), Is.EqualTo(before));
+        Assert.That(await LinkKit.RowsAsync(), Is.EqualTo(before));
     }
 
     private static Task FailOn(string table, string when) => TestDatabase.ExecuteAsync(
@@ -476,13 +451,13 @@ public sealed class LinkMoveTests
     {
         var p = await SeedFullPairAsync();
         await FailOn(table, when);
-        var before = await RowsAsync();
+        var before = await LinkKit.RowsAsync();
 
         var reply = await LinkAsync(LinkKit.Extra, LinkKit.Member, FullResolutions(p));
 
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.InternalServerError), reply.Body);
         Assert.That(reply.Body, Is.EqualTo($$"""{"detail":"{{Failed}}"}"""));
-        Assert.That(await RowsAsync(), Is.EqualTo(before), "both people and all their records are as they were");
+        Assert.That(await LinkKit.RowsAsync(), Is.EqualTo(before), "both people and all their records are as they were");
         Assert.That(await CountAsync("identity.token_aliases", "true"), Is.Zero);
         Assert.That(await CountAsync("classes.class_audit_log", "true"), Is.Zero);
         Assert.That(await CountAsync("platform.outbox", "event_type = 'classes.student_linked'"), Is.Zero);
@@ -592,12 +567,12 @@ public sealed class LinkMoveTests
 
         var linked = await LinkAsync(LinkKit.Extra, LinkKit.Member, Resolutions());
         Assert.That(linked.Status, Is.EqualTo(HttpStatusCode.OK), linked.Body);
-        var after = await RowsAsync();
+        var after = await LinkKit.RowsAsync();
 
         var limited = await LinkAsync(LinkKit.Extra, LinkKit.Member, Resolutions());
 
         Assert.That(limited.Status, Is.EqualTo(HttpStatusCode.TooManyRequests), limited.Body);
         Assert.That(limited.Body, Is.EqualTo("""{"detail":"Too many lookups. Please wait a while and try again."}"""));
-        Assert.That(await RowsAsync(), Is.EqualTo(after));
+        Assert.That(await LinkKit.RowsAsync(), Is.EqualTo(after));
     }
 }
