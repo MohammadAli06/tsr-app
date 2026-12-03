@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,10 +28,14 @@ StudentMatrix _report({int months = 12, List<StudentMatrixRow>? rows}) =>
       rows: rows ?? [_row('Ann Test'), _row('Bob Test', attendance: null)],
     );
 
-Widget _wrap(Future<StudentMatrix> Function(int months) load) => ProviderScope(
+Widget _wrap(
+  Future<StudentMatrix> Function(int months) load, {
+  ShareStudentMatrix? share,
+}) => ProviderScope(
   key: UniqueKey(),
   overrides: [
     studentMatrixProvider.overrideWith((ref, months) => load(months)),
+    if (share != null) shareStudentMatrixProvider.overrideWithValue(share),
   ],
   child: const MaterialApp(home: StudentMatrixScreen()),
 );
@@ -95,5 +101,58 @@ void main() {
     expect(find.text('The report could not be loaded.'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
     expect(find.byType(DataTable), findsNothing);
+  });
+
+  // TC-MATRIXDL-R1-01 screen part
+  testWidgets('Share sends the period and format on screen', (tester) async {
+    final shared = <(int, ReportFormat)>[];
+    await tester.pumpWidget(
+      _wrap(
+        (m) async => _report(months: m),
+        share: (months, format) async => shared.add((months, format)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('6 months'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Share'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share as Excel'));
+    await tester.pumpAndSettle();
+
+    expect(shared, [(6, ReportFormat.xlsx)]);
+  });
+
+  // TC-MATRIXDL-R2-01 screen part
+  testWidgets('a failed download says so and leaves the report as it was', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        (_) async => _report(),
+        share: (months, format) async => throw Exception('offline'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Share'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share as PDF'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('The file could not be prepared. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Ann Test'), findsOneWidget);
+  });
+
+  testWidgets('there is nothing to share while the report is loading', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap((_) => Completer<StudentMatrix>().future));
+    await tester.pump();
+    expect(find.byTooltip('Share'), findsNothing);
   });
 }

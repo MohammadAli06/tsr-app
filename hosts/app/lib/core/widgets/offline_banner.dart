@@ -67,15 +67,20 @@ class OfflineBanner extends ConsumerWidget {
       child: child,
     );
 
+    final strip = SizedBox(width: double.infinity, child: banner);
+
+    // With animations off there is no AnimatedSize at all: one with a zero
+    // duration finishes inside its own layout, which Flutter rejects.
     return Column(
       children: [
-        AnimatedSize(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
-          alignment: Alignment.topCenter,
-          child: SizedBox(width: double.infinity, child: banner),
-        ),
+        if (reduceMotion)
+          strip
+        else
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            alignment: Alignment.topCenter,
+            child: strip,
+          ),
         Expanded(child: body),
       ],
     );

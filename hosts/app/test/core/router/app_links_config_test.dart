@@ -15,7 +15,13 @@ void main() {
   // Articles live on the website hosts only (#1121); parent invites on the
   // account host only (#1122), and guide links too (#1138).
   const hostPrefixes = {
-    'account.thestrongrope.com': ['/join/', '/mcq/', '/link/', '/guide.php'],
+    'account.thestrongrope.com': [
+      '/join/',
+      '/mcq/',
+      '/link/',
+      '/claim/',
+      '/guide.php',
+    ],
     'thestrongrope.com': ['/join/', '/mcq/', '/articles/'],
     'www.thestrongrope.com': ['/join/', '/mcq/', '/articles/'],
   };

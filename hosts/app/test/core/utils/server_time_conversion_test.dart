@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 const _allowed = <String, String>{
   'core/utils/api_datetime.dart': 'the shared helper itself',
   'core/services/saved_copy.dart': 'local cache stamp',
+  'core/services/form_draft_store.dart':
+      'the draft stamp this phone wrote itself, in UTC with a Z',
   'features/wordpress/repositories/wordpress_repository.dart':
       'local cache stamp',
   'features/grand_quiz/repositories/grand_quiz_repository.dart':

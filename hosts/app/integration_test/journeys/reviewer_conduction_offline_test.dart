@@ -36,7 +36,7 @@ void main() {
     final conduction = ConductionScreenObject($);
     final network = NetworkSwitch($);
 
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
     await classes.demoClassCard.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 

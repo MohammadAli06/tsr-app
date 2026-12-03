@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/network/api_client.dart';
+import '../../../core/services/form_draft_store.dart';
 import '../../../core/services/saved_copy.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_snackbar.dart';
+import '../../../core/widgets/form_draft_mixin.dart';
+import '../../../core/widgets/unfinished_draft_card.dart';
 import '../models/models.dart';
 import '../widgets/class_loading_skeleton.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -37,8 +43,221 @@ class ConductionFormScreen extends ConsumerStatefulWidget {
       _ConductionFormScreenState();
 }
 
-class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen> {
+class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
+    with FormDraftMixin<ConductionFormScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  /// Changes each "Start over" so every field is rebuilt from its new value.
+  int _epoch = 0;
+
+  static const _subjects = ['arabic', 'aqaed', 'ahkam', 'akhlaq', 'other'];
+
+  @override
+  String get draftKind => FormDraftKind.cform;
+
+  @override
+  String get draftRecordId => widget.isEdit
+      ? 'class:${widget.classId}:session:${widget.sessionId}'
+      : 'class:${widget.classId}:new';
+
+  @override
+  void initState() {
+    super.initState();
+    initDrafts();
+  }
+
+  bool _subjectOn(String subject) => switch (subject) {
+    'arabic' => _arabicConducted,
+    'aqaed' => _aqaedConducted,
+    'ahkam' => _ahkamConducted,
+    'akhlaq' => _akhlaqConducted,
+    _ => _otherConducted,
+  };
+
+  String _subjectTopic(String subject) => switch (subject) {
+    'arabic' => _arabicTopic,
+    'aqaed' => _aqaedTopic,
+    'ahkam' => _ahkamTopic,
+    'akhlaq' => _akhlaqTopic,
+    _ => _otherTopic,
+  };
+
+  void _setSubject(String subject, bool on, String topic) {
+    switch (subject) {
+      case 'arabic':
+        _arabicConducted = on;
+        _arabicTopic = topic;
+      case 'aqaed':
+        _aqaedConducted = on;
+        _aqaedTopic = topic;
+      case 'ahkam':
+        _ahkamConducted = on;
+        _ahkamTopic = topic;
+      case 'akhlaq':
+        _akhlaqConducted = on;
+        _akhlaqTopic = topic;
+      default:
+        _otherConducted = on;
+        _otherTopic = topic;
+    }
+  }
+
+  /// Everything the teacher can have entered, for the unfinished copy.
+  @override
+  Map<String, dynamic> draftSnapshot() => {
+    'conductedOn': _conductedOn?.toIso8601String().split('T').first,
+    'conducted': _conducted,
+    'duration': _duration,
+    'surahId': _quranSurahId,
+    'verse': _quranVerse,
+    'reason': _nonConductionReason,
+    'subjects': {
+      for (final s in _subjects)
+        s: {'on': _subjectOn(s), 'topic': _subjectTopic(s)},
+    },
+    'students': [
+      for (final s in _students)
+        {'token': s.token, 'present': s.present, 'recitation': s.recitation},
+    ],
+    'extraStudents': [
+      for (final s in _extraStudents)
+        {'token': s.token, 'name': s.name, 'present': s.present},
+    ],
+  };
+
+  /// A kept `yyyy-MM-dd` calendar date. Throws on anything else.
+  static DateTime _calendarDate(String text) {
+    final parts = text.split('-').map(int.parse).toList();
+    if (parts.length != 3) throw FormatException('not a date', text);
+    return DateTime(parts[0], parts[1], parts[2]);
+  }
+
+  /// Reads a kept draft into the form. Everything is parsed before anything is
+  /// assigned, so a draft that does not read leaves the form as loaded.
+  void _applyDraft(Map<String, dynamic> f) {
+    final date = f['conductedOn'] == null
+        ? null
+        : _calendarDate(f['conductedOn'] as String);
+    final conducted = f['conducted'] as bool;
+    final duration = f['duration'] as int;
+    final surah = f['surahId'] as int?;
+    final verse = f['verse'] as int?;
+    final reason = f['reason'] as String;
+    final subjects = Map<String, dynamic>.from(f['subjects'] as Map);
+    final flags = <String, bool>{};
+    final topics = <String, String>{};
+    for (final s in _subjects) {
+      final m = Map<String, dynamic>.from(subjects[s] as Map);
+      flags[s] = m['on'] as bool;
+      topics[s] = m['topic'] as String;
+    }
+    final saved = <int, Map<String, dynamic>>{
+      for (final m in f['students'] as List)
+        (m as Map)['token'] as int: Map<String, dynamic>.from(m),
+    };
+    final students = [
+      for (final s in _students)
+        if (saved[s.token] case final m?)
+          s.copyWith(
+            present: m['present'] as bool,
+            recitation: m['recitation'] as int,
+          )
+        else
+          s,
+    ];
+    final extras = [
+      for (final m in f['extraStudents'] as List)
+        ConductionStudent(
+          token: (m as Map)['token'] as int,
+          name: m['name'] as String,
+          present: m['present'] as bool,
+          extra: true,
+        ),
+    ];
+
+    _conductedOn = date ?? _conductedOn;
+    _conducted = conducted;
+    _duration = duration;
+    _quranSurahId = _holyQuran.any((s) => s.id == surah) ? surah : null;
+    _quranVerse = _quranSurahId == null ? null : verse;
+    _nonConductionReason = reason;
+    for (final s in _subjects) {
+      _setSubject(s, flags[s]!, topics[s]!);
+    }
+    _students = students;
+    _extraStudents = extras;
+    _topicSelections.clear();
+    _hydrateTopicSelections();
+  }
+
+  /// Once the form holds what the server gave it: shows the kept draft, if any,
+  /// and from then on treats changes as edits.
+  void _restoreDraftAndStart() {
+    final draft = loadDraft();
+    if (draft != null) {
+      try {
+        _applyDraft(draft.fields);
+        draftRestored = true;
+      } catch (e, s) {
+        reportUnreadableDraft(e, s);
+        unawaited(discardDraft());
+      }
+    }
+    draftReady();
+  }
+
+  void _resetFields() {
+    _conductedOn = null;
+    _conducted = true;
+    _duration = 60;
+    _quranSurahId = null;
+    _quranVerse = null;
+    _nonConductionReason = '';
+    for (final s in _subjects) {
+      _setSubject(s, false, '');
+    }
+    _topicSelections.clear();
+    _students = [];
+    _extraStudents = [];
+    _dateCheck = null;
+  }
+
+  Future<void> _startOver() async {
+    await discardDraft();
+    if (!mounted) return;
+    setState(() {
+      _resetFields();
+      _initialized = false;
+      _epoch++;
+    });
+  }
+
+  void _showAlreadySubmitted() {
+    AppSnackBar.showError(
+      context,
+      message:
+          'This C-form was already submitted for this date, possibly from '
+          'another phone. Nothing was sent. Your unfinished copy is kept '
+          'until you discard it.',
+    );
+  }
+
+  /// Before a form that came from a draft is sent: has the server meanwhile
+  /// been given this date's C-form (from another phone, say)? If the server
+  /// cannot be asked, carry on: the normal save and its 409 are the backstop.
+  Future<bool> _alreadySubmittedElsewhere() async {
+    try {
+      final check = await ref
+          .read(classesRepositoryProvider)
+          .checkConductionDate(widget.classId, _conductedOn!);
+      if (!check.alreadyConducted) return false;
+    } catch (e) {
+      debugPrint('🟡 Could not check the date before sending a draft: $e');
+      return false;
+    }
+    if (mounted) _showAlreadySubmitted();
+    return true;
+  }
 
   // Form state
   DateTime? _conductedOn;
@@ -198,6 +417,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen> {
       _students = List.from(formData.classInfo!.students);
       _extraStudents = List.from(formData.classInfo!.extraStudents);
     }
+    _restoreDraftAndStart();
   }
 
   void _initializeFromEditData(
@@ -234,6 +454,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen> {
 
     _students = List.from(editData.attendance.where((s) => !s.extra));
     _extraStudents = List.from(editData.attendance.where((s) => s.extra));
+    _restoreDraftAndStart();
   }
 
   /// Splits each stored topic back into the parts its dropdowns show.
@@ -281,6 +502,9 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen> {
   }
 
   Widget _buildErrorScaffold(BuildContext context, Object error) {
+    // A class the member can no longer reach has no draft worth keeping.
+    // Offline or any other failure says nothing about access: the draft stays.
+    if (isAccessRefused(error)) unawaited(discardDraft());
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.isEdit ? 'Edit Conduction' : 'Add Conduction'),
@@ -329,11 +553,14 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen> {
       body: ContentWidthCap(
         child: Form(
           key: _formKey,
+          onChanged: draftTouched,
           child: SingleChildScrollView(
+            key: ValueKey(_epoch),
             padding: withTabBarInset(context, const EdgeInsets.all(16)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (draftRestored) DraftRestoredBanner(onStartOver: _startOver),
                 // Class info header
                 if (classInfo != null) _buildClassInfoCard(context, classInfo),
                 const SizedBox(height: 20),
@@ -966,6 +1193,12 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen> {
       AppSnackBar.showError(context, message: 'Please select a date');
       return;
     }
+    if (_dateCheck?.alreadyConducted == true &&
+        !widget.isEdit &&
+        draftRestored) {
+      _showAlreadySubmitted();
+      return;
+    }
     if (_dateCheck?.alreadyConducted == true && !widget.isEdit) {
       AppSnackBar.showError(
         context,
@@ -1108,6 +1341,12 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen> {
     }
 
     try {
+      if (!widget.isEdit &&
+          draftRestored &&
+          await _alreadySubmittedElsewhere()) {
+        return;
+      }
+      if (!mounted) return;
       final repo = ref.read(classesRepositoryProvider);
       if (widget.isEdit) {
         await repo.updateConduction(widget.classId, widget.sessionId!, payload);
@@ -1116,6 +1355,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen> {
       }
 
       ref.invalidate(conductionSessionsProvider);
+      await finishDraft();
 
       if (mounted) {
         AppSnackBar.showSuccess(
@@ -1127,6 +1367,12 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen> {
         _leaveAndRefresh();
       }
     } catch (e) {
+      if (!widget.isEdit && e is ApiException && e.statusCode == 409) {
+        // The server already has this date's C-form. Nothing is queued and the
+        // unfinished copy stays until the teacher discards it.
+        if (mounted) _showAlreadySubmitted();
+        return;
+      }
       if (!widget.isEdit && isUnreachable(e)) {
         // No network: keep the record on this device and send it later. The
         // time it was saved goes with it, so the server counts the edit window
@@ -1134,6 +1380,7 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen> {
         await ref
             .read(conductionQueueProvider.notifier)
             .enqueue(widget.classId, payload);
+        await finishDraft();
         if (mounted) {
           AppSnackBar.showSuccess(
             context,

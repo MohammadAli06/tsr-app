@@ -61,6 +61,19 @@ void main() {
     );
   });
 
+  test('TC-1190-R7-01 sign-out clears the drafts of every member', () async {
+    final settings = Hive.box(AppConstants.settingsBoxKey);
+    await settings.put('form_draft:7:cform:class:1:new', '{}');
+    await settings.put('form_draft:8:mcq:quiz:4', '{}');
+    await settings.put('theme', 'dark');
+
+    final failed = await clearPerUserLocalData();
+
+    expect(failed, isEmpty);
+    expect(settings.keys.where((k) => '$k'.startsWith('form_draft:')), isEmpty);
+    expect(settings.get('theme'), 'dark');
+  });
+
   test('does not throw when a box is not open', () async {
     await Hive.box(AppConstants.offlineBoxKey).close();
     await clearPerUserLocalData();

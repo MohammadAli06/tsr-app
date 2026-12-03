@@ -386,23 +386,191 @@ void main() {
     expect(changes, contains('country=Tanzania'));
   });
 
+  Future<void> leaveCountry(WidgetTester tester, String typed) async {
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Country'),
+      typed,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextFormField, 'State/Province'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
-    'leaving the field without picking puts the picked country back',
+    'leaving text that is not a country asks to choose one from the list',
     (tester) async {
       country.text = 'India';
       await pumpFields(tester);
 
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Country'),
-        'Tanz',
+      await leaveCountry(tester, 'Tanz');
+
+      expect(
+        country.text,
+        'India',
+        reason: 'typed text never becomes the value',
+      );
+      expect(find.widgetWithText(TextFormField, 'Tanz'), findsOneWidget);
+      expect(find.text('Choose your country from the list'), findsOneWidget);
+      expect(blocking(), 'Choose your country from the list');
+    },
+  );
+
+  testWidgets('picking a country after the warning clears it', (tester) async {
+    country.text = 'India';
+    await pumpFields(tester);
+    await leaveCountry(tester, 'Tanz');
+
+    await pickCountry(tester, 'Tanz', 'Tanzania');
+
+    expect(country.text, 'Tanzania');
+    expect(find.text('Choose your country from the list'), findsNothing);
+    expect(blocking(), isNull);
+  });
+
+  testWidgets('picking the same country again after the warning clears it', (
+    tester,
+  ) async {
+    country.text = 'India';
+    await pumpFields(tester);
+    await leaveCountry(tester, 'Tanz');
+
+    await pickCountry(tester, 'Ind', 'India');
+
+    expect(country.text, 'India');
+    expect(find.text('Choose your country from the list'), findsNothing);
+    expect(blocking(), isNull);
+  });
+
+  testWidgets('clearing the field after the warning clears it', (tester) async {
+    country.text = 'India';
+    await pumpFields(tester);
+    await leaveCountry(tester, 'Tanz');
+
+    await leaveCountry(tester, '');
+
+    expect(find.widgetWithText(TextFormField, 'India'), findsOneWidget);
+    expect(find.text('Choose your country from the list'), findsNothing);
+    expect(blocking(), isNull);
+  });
+
+  testWidgets('leaving a country typed in full picks it', (tester) async {
+    country.text = 'India';
+    await pumpFields(tester);
+
+    await leaveCountry(tester, 'tanzania');
+
+    expect(country.text, 'Tanzania');
+    expect(changes, contains('country=Tanzania'));
+    expect(blocking(), isNull);
+  });
+
+  testWidgets('leaving the field empty puts the picked country back', (
+    tester,
+  ) async {
+    country.text = 'India';
+    await pumpFields(tester);
+
+    await leaveCountry(tester, '');
+
+    expect(country.text, 'India');
+    expect(find.widgetWithText(TextFormField, 'India'), findsOneWidget);
+    expect(blocking(), isNull);
+  });
+
+  /// Type [text] one letter at a time, as a keyboard does, after whatever
+  /// the field holds (or in place of its selected text).
+  Future<void> typeIntoCountry(WidgetTester tester, String text) async {
+    final field = find.descendant(
+      of: find.widgetWithText(TextFormField, 'Country'),
+      matching: find.byType(EditableText),
+    );
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    for (final letter in text.split('')) {
+      final value = tester.widget<EditableText>(field).controller.value;
+      final sel = value.selection.isValid
+          ? value.selection
+          : TextSelection.collapsed(offset: value.text.length);
+      final next = value.text.replaceRange(sel.start, sel.end, letter);
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: sel.start + 1),
+        ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextFormField, 'State/Province'));
+    }
+  }
+
+  testWidgets('typing letter by letter narrows the list each time', (
+    tester,
+  ) async {
+    await pumpFields(tester);
+
+    await typeIntoCountry(tester, 'T');
+    expect(find.text('Tanzania'), findsOneWidget);
+    expect(find.text('India'), findsNothing);
+
+    await typeIntoCountry(tester, 'x');
+    expect(find.text('Tanzania'), findsNothing);
+    expect(find.text('No country matches "Tx"'), findsOneWidget);
+  });
+
+  testWidgets(
+    'with a country already picked, typing over it shows only the matches',
+    (tester) async {
+      country.text = 'India';
+      await pumpFields(tester);
+
+      await typeIntoCountry(tester, 'Tan');
+
+      expect(find.widgetWithText(ListTile, 'Tanzania'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'India'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'typing the picked country in full shows it, not the whole list (#1187)',
+    (tester) async {
+      country.text = 'India';
+      await pumpFields(tester);
+
+      await typeIntoCountry(tester, 'INDIA');
+
+      expect(find.widgetWithText(ListTile, 'India'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Tanzania'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'with a country already picked, deleting a letter shows the matches',
+    (tester) async {
+      country.text = 'India';
+      await pumpFields(tester);
+      final field = find.descendant(
+        of: find.widgetWithText(TextFormField, 'Country'),
+        matching: find.byType(EditableText),
+      );
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      // The cursor moved to the end, as a second tap on a phone does.
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'India',
+          selection: TextSelection.collapsed(offset: 5),
+        ),
+      );
+      await tester.pumpAndSettle();
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'Indi',
+          selection: TextSelection.collapsed(offset: 4),
+        ),
+      );
       await tester.pumpAndSettle();
 
-      expect(country.text, 'India');
-      expect(find.widgetWithText(TextFormField, 'India'), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, 'Tanz'), findsNothing);
+      expect(find.widgetWithText(ListTile, 'India'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Tanzania'), findsNothing);
     },
   );
 

@@ -23,7 +23,7 @@ void main() {
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 
     // One class, so the screen goes straight to its dashboard.
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
     await $('Read the level guide').scrollTo();
     await $('Read the level guide').tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));

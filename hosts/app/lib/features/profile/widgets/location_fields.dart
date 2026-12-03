@@ -14,7 +14,7 @@ enum LocationField { country, zip, state, city }
 ///
 ///  - the country is **picked from the list**, never typed in (preselected from
 ///    the device's locale when empty). What the member types only narrows the
-///    list; leaving the field without picking puts the picked country back. Until
+///    list; leaving text that is not a country asks them to choose one. Until
 ///    the list is loaded the field is disabled, with a retry when loading failed;
 ///  - the postal code is a **helper**. While one is entered, for a country that
 ///    has postal data, State and City are **locked** (disabled) and follow it: when
@@ -78,6 +78,9 @@ class _LocationFieldsState extends ConsumerState<LocationFields> {
   // text while they type. Only a pick writes to widget.country.
   final _countrySearch = TextEditingController();
   final _countryFocus = FocusNode();
+  // Text the member left in the country field that is not a country on the
+  // list: it stays on screen and blocks saving until they choose one.
+  String? _leftUnlisted;
   final _cityFocus = FocusNode();
   Timer? _postalTimer;
 
@@ -118,9 +121,27 @@ class _LocationFieldsState extends ConsumerState<LocationFields> {
 
   /// The country was picked, preselected or set by the parent: show it.
   void _countryChanged() {
+    _leftUnlisted = null;
     _showCountry();
     setState(() {});
     _publish();
+  }
+
+  /// The member chose [c]: from the list, or by typing its name in full.
+  void _pickCountry(GeoCountry c) {
+    // Picking the country already held changes no text, so clear the warning here.
+    setState(() => _leftUnlisted = null);
+    widget.country.text = c.name;
+    widget.onChanged(LocationField.country, c.name);
+    _postalOrCountryEdited();
+  }
+
+  GeoCountry? _countryNamed(String name) {
+    final typed = name.trim().toLowerCase();
+    for (final c in _countries) {
+      if (c.name.toLowerCase() == typed) return c;
+    }
+    return null;
   }
 
   void _showCountry() {
@@ -133,10 +154,12 @@ class _LocationFieldsState extends ConsumerState<LocationFields> {
   void _searchChanged() => setState(() {});
 
   /// Entering the field selects its text, so typing starts a new search.
-  /// Leaving it without a pick puts the picked country back.
+  /// Leaving it: a country's name typed in full is picked; text that is not a
+  /// country stays and asks the member to choose one (#1187); an empty field or
+  /// the picked country's own name puts the picked country back.
   void _countryFocusChanged() {
     if (!_countryFocus.hasFocus) {
-      _showCountry();
+      _leftCountryField();
       return;
     }
     _countrySearch.selection = TextSelection(
@@ -145,18 +168,33 @@ class _LocationFieldsState extends ConsumerState<LocationFields> {
     );
   }
 
-  /// The countries the search text narrows the list to. An empty search, or the
-  /// picked country's own name, shows the whole list.
+  void _leftCountryField() {
+    final typed = _countrySearch.text.trim();
+    final named = typed.isEmpty ? null : _countryNamed(typed);
+    if (named != null && named.name != widget.country.text.trim()) {
+      _pickCountry(named);
+      return;
+    }
+    // Before the list is loaded the field is disabled, so a miss is real.
+    final unlisted = typed.isEmpty || named != null ? null : typed;
+    if (unlisted == null) _showCountry();
+    setState(() => _leftUnlisted = unlisted);
+    _publish();
+  }
+
+  /// The countries the search text narrows the list to. Only an empty search
+  /// shows the whole list: typing the picked country's own name shows it too,
+  /// never every country (#1187).
   Iterable<GeoCountry> _countryOptions(String text) {
     final typed = text.trim().toLowerCase();
-    if (typed.isEmpty || typed == widget.country.text.trim().toLowerCase()) {
-      return _countries;
-    }
+    if (typed.isEmpty) return _countries;
     return _countries.where((c) => c.name.toLowerCase().contains(typed));
   }
 
-  /// A stored country that is not on the list, once the list is known.
+  /// Text left in the field that is not a country, or a stored country that is
+  /// not on the list, once the list is known.
   String? get _countryProblem {
+    if (_leftUnlisted != null) return 'Choose your country from the list';
     final typed = widget.country.text.trim();
     if (typed.isEmpty || _countries.isEmpty || _selected != null) return null;
     return 'Choose your country from the list';
@@ -352,11 +390,7 @@ class _LocationFieldsState extends ConsumerState<LocationFields> {
             focusNode: _countryFocus,
             displayStringForOption: (c) => c.name,
             optionsBuilder: (value) => _countryOptions(value.text),
-            onSelected: (c) {
-              widget.country.text = c.name;
-              widget.onChanged(LocationField.country, c.name);
-              _postalOrCountryEdited();
-            },
+            onSelected: _pickCountry,
             fieldViewBuilder: (context, controller, focusNode, _) {
               return TextFormField(
                 controller: controller,
@@ -374,6 +408,9 @@ class _LocationFieldsState extends ConsumerState<LocationFields> {
                       helperText: noMatch
                           ? 'No country matches "$search"'
                           : null,
+                      errorText: _leftUnlisted == null
+                          ? null
+                          : 'Choose your country from the list',
                     ),
                 // The value is the picked country, not the search text.
                 validator: (_) =>

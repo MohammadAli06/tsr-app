@@ -30,7 +30,7 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
     _shimmerController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2000),
-    )..repeat();
+    );
 
     // Load quiz info on init
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -41,6 +41,19 @@ class _GrandQuizBannerState extends ConsumerState<GrandQuizBanner>
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
+  }
+
+  /// The pulse repeats for ever, so it stops when the member has turned
+  /// animations off. That is also what lets Patrol's pumpAndSettle finish.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduceMotion) {
+      _shimmerController.stop();
+      return;
+    }
+    if (!_shimmerController.isAnimating) _shimmerController.repeat();
   }
 
   @override

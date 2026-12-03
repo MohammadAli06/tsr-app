@@ -77,7 +77,7 @@ void main() {
     // The class list having rendered is the precondition, not the assertion:
     // reminders are scheduled from this very response, so there is nothing to
     // look for until it has arrived.
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 
     // ClassesNotifier fires _rescheduleNotifications without awaiting it, so

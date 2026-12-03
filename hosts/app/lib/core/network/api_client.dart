@@ -136,12 +136,13 @@ class ApiClient {
     final request = error.requestOptions;
     final status = error.response?.statusCode;
     final label = status?.toString() ?? error.type.name;
-    final reason = 'API ${request.method} ${request.path} -> $label';
+    final reason =
+        'API ${request.method} ${redactClaimCode(request.path)} -> $label';
 
     try {
       FirebaseCrashlytics.instance.log(reason);
       FirebaseCrashlytics.instance.recordError(
-        error,
+        reportableApiError(error, reason),
         error.stackTrace,
         reason: reason,
         fatal: false,
@@ -613,6 +614,26 @@ class ApiClient {
       ApiException.fromDioException(e);
 }
 
+/// A claim link's code is a credential (#1136): it never goes to Crashlytics.
+/// Replaces it in a `/claims/<code>` path; every other path is returned as is.
+@visibleForTesting
+String redactClaimCode(String path) => path.replaceFirstMapped(
+  RegExp('^${AppConstants.claimsPrefix}[^/?]+'),
+  (_) => '${AppConstants.claimsPrefix}{code}',
+);
+
+/// What Crashlytics receives for a failed request. A claim request's exception
+/// can print the full address, code included (an `HttpException` prints its
+/// uri), so for a claim only the redacted [reason] is sent.
+@visibleForTesting
+Object reportableApiError(DioException error, String reason) {
+  final path = error.requestOptions.path;
+  if (redactClaimCode(path) == path) {
+    return error;
+  }
+  return Exception(reason);
+}
+
 /// Custom API exception class
 class ApiException implements Exception {
   final String message;
@@ -695,7 +716,8 @@ class _QrSafeLogInterceptor extends LogInterceptor {
     final path = response.requestOptions.path;
     if (path == AppConstants.adminWhatsappLinkQrEndpoint ||
         path.startsWith(AppConstants.adminMembersPrefix) ||
-        path.startsWith(AppConstants.adminExtraStudentsPrefix)) {
+        path.startsWith(AppConstants.adminExtraStudentsPrefix) ||
+        path.startsWith(AppConstants.claimsPrefix)) {
       handler.next(response);
       return;
     }

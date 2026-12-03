@@ -521,7 +521,8 @@ Future<void> expectReportsOnlyAdmin(
 
   // And subject conduction: the persona's own classes, none of [mustNotSee].
   await popRoute($);
-  await admin.subjectConductionCard.waitUntilVisible();
+  // Below the fold on the reports screen: scroll to it.
+  await admin.subjectConductionCard.scrollTo();
   await admin.subjectConductionCard.tap();
   await $.pumpAndSettle(timeout: const Duration(seconds: 30));
   await admin.subjectConductionTitle.waitUntilVisible();

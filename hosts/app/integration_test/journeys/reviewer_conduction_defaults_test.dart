@@ -32,7 +32,7 @@ void main() {
     final classes = ClassListScreenObject($);
     final conduction = ConductionScreenObject($);
 
-    await classes.miqdadClassCard.waitUntilVisible();
+    await classes.miqdadClassCard.scrollTo();
     await classes.miqdadClassCard.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 

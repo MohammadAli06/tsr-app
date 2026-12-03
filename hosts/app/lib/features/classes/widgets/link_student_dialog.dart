@@ -18,11 +18,16 @@ class LinkStudentDialog extends StatefulWidget {
   final LinkPreviewLoader onPreview;
   final LinkSubmit onLink;
 
+  /// The member token to start with, for a member waiting on a claim link
+  /// (#1136). Empty when not given.
+  final int? initialMemberToken;
+
   const LinkStudentDialog({
     super.key,
     required this.extraName,
     required this.onPreview,
     required this.onLink,
+    this.initialMemberToken,
   });
 
   @override
@@ -30,7 +35,9 @@ class LinkStudentDialog extends StatefulWidget {
 }
 
 class _LinkStudentDialogState extends State<LinkStudentDialog> {
-  final _token = TextEditingController();
+  late final _token = TextEditingController(
+    text: widget.initialMemberToken?.toString() ?? '',
+  );
   bool _busy = false;
   String? _error;
   LinkPreview? _preview;

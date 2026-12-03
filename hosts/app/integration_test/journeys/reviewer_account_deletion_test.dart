@@ -33,7 +33,7 @@ void main() {
     final classes = ClassListScreenObject($);
     final deletion = AccountDeletionScreenObject($);
 
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
 
     // Profile lives in the Me tab.
     await deletion.meTab.tap();
@@ -75,7 +75,7 @@ void main() {
     // demo class rather than on the absence of the pending screen: "the class
     // list is back" is a positive statement about a restored account, where
     // "the pending screen is gone" would also be true of a crash.
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
   });
 }
 

@@ -39,6 +39,7 @@ Map<String, dynamic> _screen() => {
 };
 
 void main() {
+  _messageTests();
   test('the screen parses its summary, week and stages', () {
     final screen = ThisWeek.fromJson(_screen());
 
@@ -155,6 +156,77 @@ void main() {
     test('nothing usable is empty', () {
       expect(dialableNumber(''), '');
       expect(dialableNumber('n/a'), '');
+    });
+  });
+}
+
+// The message a coordinator sends from a This week row (#1188). The wording is
+// the pending C-form reminder's (`PendingNudgeModel` in web/models/pendingnudge.php).
+ThisWeekRow _messageRow({
+  String detail = '',
+  List<QuietSubject> quiet = const [],
+}) => ThisWeekRow(
+  classId: 1,
+  code: 'C1',
+  level: 'MIQDAD',
+  teacher: 'Teacher T',
+  teacherMobile: '+910000000',
+  detail: detail,
+  action: 'message',
+  quiet: quiet,
+);
+
+void _messageTests() {
+  group('thisWeekMessage', () {
+    test('TC-1188-R1-01: a C-form message, one part per line', () {
+      expect(
+        thisWeekMessage('cform', _messageRow(detail: 'Form not submitted')),
+        'Salaamun Alaikum\n'
+        '\n'
+        'Class Number: C1\n'
+        'Pending C Form(s): 1\n'
+        '\n'
+        'TSR CC Team',
+      );
+    });
+
+    test('TC-1188-R1-02: one line per quiet subject, week or weeks', () {
+      final message = thisWeekMessage(
+        'conduction',
+        _messageRow(
+          detail: 'No class for 3 weeks',
+          quiet: const [
+            QuietSubject(subject: 'arabic', weeks: 3),
+            QuietSubject(subject: 'aqaed', weeks: 1),
+          ],
+        ),
+      );
+      expect(
+        message,
+        contains(
+          'Arabic not taught for 3 weeks\nAqaed not taught for 1 week\n',
+        ),
+      );
+    });
+
+    test('TC-1188-R1-03: without quiet subjects the row detail is the line', () {
+      expect(
+        thisWeekMessage(
+          'conduction',
+          _messageRow(detail: 'No class for 4 weeks'),
+        ),
+        contains('Class Number: C1\nNo class for 4 weeks\n'),
+      );
+      expect(
+        thisWeekMessage('attendance', _messageRow(detail: 'Attendance 40%')),
+        contains('Class Number: C1\nAttendance 40%\n'),
+      );
+    });
+
+    test('TC-1188-R3-01: the greeting and sign-off are the reminder\'s', () {
+      final lines = thisWeekMessage('cform', _messageRow()).split('\n');
+      expect(lines.first, 'Salaamun Alaikum');
+      expect(lines.last, 'TSR CC Team');
     });
   });
 }

@@ -21,12 +21,14 @@ ClassModel _class(
   String name, {
   String? role,
   String? teacher,
+  int level = 3,
+  String levelName = 'MIQDAD',
 }) => ClassModel(
   id: id,
   code: code,
   name: name,
-  level: 3,
-  levelName: 'MIQDAD',
+  level: level,
+  levelName: levelName,
   gender: 1,
   status: 'A',
   teacherName: teacher,
@@ -43,7 +45,7 @@ void main() {
     _class(4, 'STU2', 'Studied Delta', role: 'attending', teacher: 'Ammar'),
   ];
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {List<ClassModel>? shown}) async {
     // The list is lazy, so a tall screen builds every row for the finders.
     tester.view.physicalSize = const Size(800, 3000);
     tester.view.devicePixelRatio = 1;
@@ -53,7 +55,8 @@ void main() {
       ProviderScope(
         overrides: [
           classesProvider.overrideWith(
-            (ref) => _FakeClassesNotifier(ClassesState(classes: classes)),
+            (ref) =>
+                _FakeClassesNotifier(ClassesState(classes: shown ?? classes)),
           ),
         ],
         child: const MaterialApp(home: ClassDashboardScreen()),
@@ -114,5 +117,97 @@ void main() {
     expect(find.text('Attending'), findsOneWidget);
     expect(find.text('Conducting'), findsOneWidget);
     expect(find.text('Managing'), findsOneWidget);
+  });
+
+  testWidgets('a section lists its classes by level, then by class number', (
+    tester,
+  ) async {
+    // The server's order, as a teacher saw it: SM10, AG34, AG25, MK50, AG15.
+    // SALMAN (1) comes before ABUZAR (2) and MIQDAD (3) in the course.
+    await pump(
+      tester,
+      shown: [
+        _class(
+          1,
+          'SM10',
+          'SALMAN10',
+          role: 'conducting',
+          level: 1,
+          levelName: 'SALMAN',
+        ),
+        _class(
+          2,
+          'AG34',
+          'ABUZAR34',
+          role: 'conducting',
+          level: 2,
+          levelName: 'ABUZAR',
+        ),
+        _class(
+          3,
+          'AG25',
+          'ABUZAR25',
+          role: 'conducting',
+          level: 2,
+          levelName: 'ABUZAR',
+        ),
+        _class(
+          4,
+          'MK50',
+          'MIQDAD50',
+          role: 'conducting',
+          level: 3,
+          levelName: 'MIQDAD',
+        ),
+        _class(
+          5,
+          'AG15',
+          'ABUZAR15',
+          role: 'conducting',
+          level: 2,
+          levelName: 'ABUZAR',
+        ),
+      ],
+    );
+
+    final order = ['SM10', 'AG15', 'AG25', 'AG34', 'MK50'];
+    for (var i = 1; i < order.length; i++) {
+      expect(
+        top(tester, order[i - 1]),
+        lessThan(top(tester, order[i])),
+        reason: '${order[i - 1]} before ${order[i]}',
+      );
+    }
+  });
+
+  testWidgets('a card shows the class code, not the full class name', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      // Two classes: with one, the screen opens that class instead.
+      shown: [
+        _class(
+          2,
+          'AG15',
+          'ABUZAR15',
+          role: 'conducting',
+          level: 2,
+          levelName: 'ABUZAR',
+        ),
+        _class(
+          1,
+          'SM10',
+          'SALMAN10',
+          role: 'conducting',
+          level: 1,
+          levelName: 'SALMAN',
+        ),
+      ],
+    );
+
+    expect(find.text('SM10'), findsOneWidget);
+    expect(find.text('SALMAN10'), findsNothing);
+    expect(find.text('ABUZAR15'), findsNothing);
   });
 }

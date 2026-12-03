@@ -39,7 +39,14 @@ void main() {
         )
         .enabled!;
 
+    // scrollTo stops once the field's centre is on screen, which can leave it
+    // under the tab bar at the very bottom edge. Bring it to mid-screen.
     await field('POSTAL CODE').scrollTo();
+    await Scrollable.ensureVisible(
+      $.tester.element(field('POSTAL CODE').finder),
+      alignment: 0.5,
+    );
+    await $.pumpAndSettle();
     await field('POSTAL CODE').enterText('110001');
 
     try {

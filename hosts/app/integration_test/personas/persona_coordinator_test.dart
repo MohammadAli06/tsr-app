@@ -21,7 +21,7 @@ void main() {
     await refreshHome($);
 
     // A manager who does not attend still sees the class on Home (#801).
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
 
     await expectReportsOnlyAdmin($, mustNotSee: ['AYP1', 'AYD2']);
 
@@ -30,7 +30,7 @@ void main() {
     await openMyClasses($);
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
     expect(classes.managingHeader, findsNothing,
         reason: 'a single class goes straight to its dashboard');
     expect(classes.miqdadClassCard, findsNothing);
