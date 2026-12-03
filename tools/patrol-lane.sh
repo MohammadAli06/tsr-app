@@ -76,12 +76,10 @@ build_source() {
   # The copied triggers run as the PHP user, which needs rights on the new database.
   echo "grant all privileges on \`$SOURCE_DB\`.* to 'tsr_user'@'%';" | maria
   maria_dump --no-data tsr_synth_s2 | maria "$SOURCE_DB"
-  # These migrations are newer than the synthetic copy; the persona fixture needs them (token aliases, the students:link
-  # permissions it grants, the claims table it fills).
-  if [ "$PERSONA_MODE" = 1 ]; then
-    local migration
-    for migration in $PERSONA_SCHEMA_MIGRATIONS; do maria "$SOURCE_DB" < "$ACCOUNT_DIR/migrations/$migration" > /dev/null; done
-  fi
+  # These migrations are newer than the synthetic copy. tools/data-load needs token_aliases in either mode; the persona
+  # fixture also needs the students:link permissions it grants and the claims table it fills.
+  local migration
+  for migration in $PERSONA_SCHEMA_MIGRATIONS; do maria "$SOURCE_DB" < "$ACCOUNT_DIR/migrations/$migration" > /dev/null; done
   # shellcheck disable=SC2086
   maria_dump --no-create-info tsr_synth_s2 $REFERENCE_TABLES | maria "$SOURCE_DB"
 }
@@ -111,6 +109,13 @@ load_claims() {
             values ('$code', $extra, $by, '$status', to_timestamp($expires), to_timestamp($created), to_timestamp($created))" \
         | $TSR_DST_CLIENT -X -q -v ON_ERROR_STOP=1 > /dev/null
     done
+}
+
+# The demo class AYD1 is an Ammar class (level 4) and the synthetic copy has no English guide for that level, so the guide
+# journey would find no guide and no Translate button. A fixed placeholder, added only when the level has none.
+load_patrol_guide() {
+  echo "insert into classes.guides (level_id, language_id, guide) values (4, 1, '<p>Patrol placeholder guide for Ammar.</p>') on conflict (level_id, language_id) do nothing" \
+    | docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr > /dev/null
 }
 
 # Emulator accounts live in memory: this creates each persona's when it is missing, with the id its row carries, and
@@ -190,6 +195,7 @@ YML
     TSR_EMULATOR_PORT="$TSR_TEST_EMULATOR_PORT" tools/dev-auth/mint-token.sh "$REVIEWER" "$VARS" > /dev/null
     if [ "$PERSONA_MODE" = 0 ]; then echo "patrol lane $TSR_STACK reset to the demo cohort"; exit 0; fi
     load_claims
+    load_patrol_guide
     load_patrol_geo
     refresh_search_index
     ensure_persona_accounts
