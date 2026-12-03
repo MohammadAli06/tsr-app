@@ -89,6 +89,7 @@ class AppConstants {
   static const String reportsStudentsEndpoint = '/reports/students';
   static const String reportsStudentsDownloadEndpoint =
       '/reports/students/download';
+  static const String reportsStudentMatrixEndpoint = '/reports/student-matrix';
   static const String reportsTsrEndpoint = '/reports/tsr';
   static const String reportsTsrDownloadEndpoint = '/reports/tsr/download';
   static const String reportsPendingEndpoint = '/reports/pending';

@@ -70,6 +70,13 @@ const _reports = [
     route: AppRoutes.adminStudentPerformance,
   ),
   _ReportEntry(
+    title: 'Student Matrix',
+    description: 'Attendance, MCQs and teaching for each student',
+    icon: Icons.grid_on_outlined,
+    color: Color(0xFF3949AB),
+    route: AppRoutes.adminStudentMatrix,
+  ),
+  _ReportEntry(
     title: 'TSR at a Glance',
     description: 'Conduction, MCQs, attendance and recitation by level',
     icon: Icons.dashboard_outlined,

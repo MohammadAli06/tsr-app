@@ -67,6 +67,17 @@ void main() {
     expect(find.text('How each class did over a period'), findsOneWidget);
   });
 
+  testWidgets('lists the Student Matrix for a holder of reports:read', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    expect(find.text('Student Matrix'), findsOneWidget);
+  });
+
   testWidgets('the Quran leaderboard shows only to someone who may read it', (
     tester,
   ) async {

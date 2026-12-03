@@ -2,7 +2,7 @@ name: the_strong_rope
 description: "The Strong Rope app: Islamic duas, lectures & Ahlul Bayt (a.s.) content."
 publish_to: 'none'
 
-version: 1.6.1+24
+version: 1.7.0+25
 
 resolution: workspace
 

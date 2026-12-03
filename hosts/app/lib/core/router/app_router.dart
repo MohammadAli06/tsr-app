@@ -60,6 +60,7 @@ import '../../features/reports/screens/mcq_summary_screen.dart';
 import '../../features/reports/screens/pending_report_screen.dart';
 import '../../features/reports/screens/reports_screen.dart';
 import '../../features/reports/screens/search_report_screen.dart';
+import '../../features/reports/screens/student_matrix_screen.dart';
 import '../../features/reports/screens/student_performance_screen.dart';
 import '../../features/reports/screens/subject_conduction_screen.dart';
 import '../../features/reports/screens/summary_report_screen.dart';
@@ -419,6 +420,7 @@ String? _handleRedirect(
             currentLocation == AppRoutes.adminWeeklyReport ||
             currentLocation == AppRoutes.adminSummaryReport ||
             currentLocation == AppRoutes.adminStudentPerformance ||
+            currentLocation == AppRoutes.adminStudentMatrix ||
             currentLocation == AppRoutes.adminTsrReport ||
             currentLocation == AppRoutes.adminPendingReport ||
             currentLocation == AppRoutes.adminSubjectConduction ||
@@ -1277,6 +1279,11 @@ List<RouteBase> _buildRoutes(
                   path: 'reports/students',
                   name: RouteNames.adminStudentPerformance,
                   builder: (context, state) => const StudentPerformanceScreen(),
+                ),
+                GoRoute(
+                  path: 'reports/student-matrix',
+                  name: RouteNames.adminStudentMatrix,
+                  builder: (context, state) => const StudentMatrixScreen(),
                 ),
                 GoRoute(
                   path: 'reports/tsr',
