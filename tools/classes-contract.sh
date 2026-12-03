@@ -16,6 +16,8 @@
 # The B5c REPORT fixtures (classes-b5c-fixtures.sql, tokens 9019xx, classes 9564 to 9568, language 9, fixed dates in October and November 2025, the coordinator rc_coord) are loaded last and reset the same way, for pending, TSR and students.
 # The LINK fixtures (classes-link-fixtures.sql, tokens 902601 to 902699, classes 9811 to 9829, rows 98xxxx) are loaded last and reset the same way: every link removes an extra student, so each run starts from a full reset (its alias, audit,
 # outbox and admin-log rows included). One operator may preview and link 30 times an hour, so the link files spread their calls over ten super admins (lk_op1 to lk_op10, about ten each): restart the API between two runs in an hour.
+# The CLAIM fixtures (issue 177) are in the same file, tokens 902670 to 902698: seven more members sign in (cl_m1 to cl_m6, cl_nog, cl_lady, cl_coord0; 902670, 902677 and 902679 do not), and the claim files make few calls
+# per member (the accept allows 20 an hour, the open 60, the share 30 per user: lk_op1 shares 4 times and reads the state 12 times): restart the API between two runs in an hour.
 # After the Hurl run the script prints what each linked member holds (classes-link-holdings.sql, both sides) into build/<side>/link-holdings.txt next to the vars file; diff the two files (LINK-Q1).
 # Only the tsr-app-test and tsr-parity compose projects are touched. Needs docker, curl, jq, hurl. Prints no secret.
 set -euo pipefail
@@ -110,7 +112,15 @@ MEMBERS=(
   "lk_gadmin=lk.902611@example.invalid"
   "lk_ladmin=lk.902612@example.invalid"
   "lk_coord=lk.902613@example.invalid"
+  "lk_coord2=lk.902617@example.invalid"
   "lk_plain=lk.902614@example.invalid"
+  "cl_m1=lk.902671@example.invalid"
+  "cl_m2=lk.902672@example.invalid"
+  "cl_m3=lk.902673@example.invalid"
+  "cl_nog=lk.902674@example.invalid"
+  "cl_lady=lk.902675@example.invalid"
+  "cl_m6=lk.902676@example.invalid"
+  "cl_coord0=lk.902678@example.invalid"
 )
 
 parity() { docker compose -p tsr-parity -f tools/parity-php/compose.parity.yml --env-file tools/parity-php/parity.env "$@"; }
@@ -133,10 +143,6 @@ case "$SIDE" in
     test_sql < db/synthetic/classes-b5b-fixtures.sql
     test_sql < db/synthetic/classes-b5c-fixtures.sql
     test_sql < db/synthetic/classes-link-fixtures.sql
-    # Files named *-php-only.hurl pin what only PHP does (the narrower reaches of the extra-student link, until issue 170); they run on PHP only.
-    KEPT=()
-    for f in "${FILES[@]}"; do case "$f" in *-php-only.hurl) ;; *) KEPT+=("$f") ;; esac; done
-    FILES=("${KEPT[@]}")
     HOLDINGS_SQL="db/synthetic/classes-link-holdings.sql"
     holdings() { docker compose -p "$TSR_TEST_PROJECT" -f docker-compose.dev.yml exec -T db psql -v ON_ERROR_STOP=1 -q -t -A -U tsr -d tsr; }
     MINT="tools/dev-auth/mint-token.sh"

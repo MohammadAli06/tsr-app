@@ -2,7 +2,7 @@
  * What each linked member holds after the link contract, for the PHP parity stack's MariaDB (issue 169, LINK-Q1): the same lines, in the same format, as db/synthetic/classes-link-holdings.sql (read the header there).
  */
 CREATE TEMPORARY TABLE link_pairs (extra_token int, member_token int);
-INSERT INTO link_pairs VALUES (902641, 902621), (902642, 902622), (902643, 902623), (902644, 902625), (902645, 902626);
+INSERT INTO link_pairs VALUES (902641, 902621), (902642, 902622), (902643, 902623), (902644, 902625), (902645, 902626), (902661, 902631), (902662, 902632), (902663, 902633), (902681, 902671), (902687, 902679), (902688, 902670);
 
 SELECT line FROM (
   SELECT p.extra_token AS ord1, 1 AS ord2, s.id AS ord3,
@@ -41,4 +41,8 @@ SELECT line FROM (
   UNION ALL
   SELECT p.extra_token, 11, l.id, CONCAT('pair ', p.extra_token, '->', p.member_token, ' audit class=', l.class_id, ' action=', l.action, ' details=', l.details, ' by=', l.performed_by)
   FROM link_pairs p JOIN class_audit_log l ON l.details LIKE CONCAT('%"fromToken":', p.extra_token, ',%')
+  UNION ALL
+  SELECT c.extra_token, 12, 0, CONCAT('claim code=', c.code, ' extra=', c.extra_token, ' status=', c.status, ' claimed_by=', IFNULL(CAST(c.claimed_by_token AS CHAR), 'null'),
+    ' by=', IFNULL((SELECT CAST(u.token AS CHAR) FROM users u WHERE u.id = c.created_by), 'null'))
+  FROM student_claims c WHERE c.extra_token BETWEEN 902670 AND 902698
 ) x ORDER BY ord1, ord2, ord3, line;

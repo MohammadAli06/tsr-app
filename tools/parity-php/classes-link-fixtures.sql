@@ -3,10 +3,11 @@
  * there for the map of tokens, classes and scenarios). Loaded last by tools/classes-contract.sh before every run; a link removes the extra student and moves its rows, so it RESETS everything it owns: every
  * row of tokens 902600 to 902699 (the extra students are deleted and made again; the members and operators keep their accounts), classes 9811 to 9829, sessions 981101 to 981199, quizzes 982001 to 982009,
  * events 982101 to 982109, notifications 982451 to 982459, the class audit rows of those classes, the alias rows, the search outbox rows and the admin access rows the contract caused.
- * The coordinator 902613 is assigned class 9811 through a class_access row (the new API's rule is "gents classes of the city LkCity").
+ * The coordinator 902613 is assigned class 9811 through a class_access row (the new API's rule is "gents classes of the city LkCity"); 902617 is assigned 9811 and 9813 (the new API's rules: gents of LkCity, ladies of LkOther).
  */
+DELETE FROM student_claims WHERE extra_token BETWEEN 902600 AND 902699;
 DELETE FROM outbound_messages WHERE channel = 'search' AND recipient BETWEEN 'person:902600' AND 'person:902699';
-DELETE FROM admin_access_log WHERE token BETWEEN 902601 AND 902616;
+DELETE FROM admin_access_log WHERE token BETWEEN 902601 AND 902617 OR token = 902678;
 DELETE FROM class_audit_log WHERE class_id BETWEEN 9811 AND 9829;
 DELETE FROM token_aliases WHERE old_token BETWEEN 902600 AND 902699;
 DELETE FROM user_notifications WHERE user_token BETWEEN 902600 AND 902699;
@@ -24,9 +25,9 @@ DELETE FROM class_attendance WHERE token BETWEEN 902600 AND 902699 OR session_id
 DELETE FROM class_sessions WHERE class_id BETWEEN 9811 AND 9829;
 DELETE FROM class_students WHERE token_no BETWEEN 902600 AND 902699 OR class_id BETWEEN 9811 AND 9829;
 DELETE FROM classes WHERE id BETWEEN 9811 AND 9829;
-DELETE FROM class_access WHERE token = 902613;
+DELETE FROM class_access WHERE token IN (902613, 902617);
 
-DELETE FROM users WHERE token BETWEEN 902641 AND 902699;
+DELETE FROM users WHERE token BETWEEN 902641 AND 902669 OR token BETWEEN 902680 AND 902699;
 
 INSERT INTO users (token, email, roleid, provider, createdon, name, gender, mobile, city, country)
 SELECT v.token, v.email, 0, 'firebase', NOW(), CONCAT('Lk Member ', v.token),
@@ -40,19 +41,23 @@ FROM (
   UNION ALL SELECT 902607, 'lk.902607@example.invalid' UNION ALL SELECT 902608, 'lk.902608@example.invalid' UNION ALL SELECT 902609, 'lk.902609@example.invalid'
   UNION ALL SELECT 902610, 'lk.902610@example.invalid' UNION ALL SELECT 902611, 'lk.902611@example.invalid' UNION ALL SELECT 902612, 'lk.902612@example.invalid'
   UNION ALL SELECT 902613, 'lk.902613@example.invalid' UNION ALL SELECT 902614, 'lk.902614@example.invalid' UNION ALL SELECT 902615, 'lk.902615@example.invalid'
-  UNION ALL SELECT 902616, 'lk.902616@example.invalid'
+  UNION ALL SELECT 902616, 'lk.902616@example.invalid' UNION ALL SELECT 902617, 'lk.902617@example.invalid'
   UNION ALL SELECT 902621, 'lk.902621@example.invalid' UNION ALL SELECT 902622, 'lk.902622@example.invalid' UNION ALL SELECT 902623, 'lk.902623@example.invalid'
   UNION ALL SELECT 902624, 'lk.902624@example.invalid' UNION ALL SELECT 902625, 'lk.902625@example.invalid' UNION ALL SELECT 902626, 'lk.902626@example.invalid'
   UNION ALL SELECT 902627, 'lk.902627@example.invalid' UNION ALL SELECT 902627, 'lk.902627.b@example.invalid'
-  UNION ALL SELECT 902631, 'lk.902631@example.invalid' UNION ALL SELECT 902632, 'lk.902632@example.invalid' UNION ALL SELECT 902633, 'lk.902633@example.invalid') v
+  UNION ALL SELECT 902631, 'lk.902631@example.invalid' UNION ALL SELECT 902632, 'lk.902632@example.invalid' UNION ALL SELECT 902633, 'lk.902633@example.invalid'
+  UNION ALL SELECT 902670, 'lk.902670@example.invalid' UNION ALL SELECT 902671, 'lk.902671@example.invalid' UNION ALL SELECT 902672, 'lk.902672@example.invalid'
+  UNION ALL SELECT 902673, 'lk.902673@example.invalid' UNION ALL SELECT 902674, 'lk.902674@example.invalid' UNION ALL SELECT 902675, 'lk.902675@example.invalid'
+  UNION ALL SELECT 902676, 'lk.902676@example.invalid' UNION ALL SELECT 902677, 'lk.902677@example.invalid' UNION ALL SELECT 902678, 'lk.902678@example.invalid'
+  UNION ALL SELECT 902679, 'lk.902679@example.invalid') v
 WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.email = v.email);
 
 UPDATE users SET createdon = '2025-01-15 10:00:00', name = CONCAT('Lk Member ', token), mobile = CONCAT('+91000026', RIGHT(token, 4)),
-  gender = CASE WHEN token IN (902612, 902625, 902633, 902616) THEN '2' WHEN token = 902626 THEN NULL ELSE '1' END,
-  roleid = CASE WHEN token <= 902610 THEN 1 WHEN token = 902611 THEN 3 WHEN token = 902612 THEN 4 WHEN token = 902613 THEN 5 ELSE 0 END,
+  gender = CASE WHEN token IN (902612, 902625, 902633, 902616, 902675) THEN '2' WHEN token IN (902626, 902674) THEN NULL ELSE '1' END,
+  roleid = CASE WHEN token <= 902610 THEN 1 WHEN token = 902611 THEN 3 WHEN token = 902612 THEN 4 WHEN token IN (902613, 902617, 902678) THEN 5 ELSE 0 END,
   city = CASE WHEN token BETWEEN 902621 AND 902627 THEN 'Pune' ELSE NULL END,
   country = CASE WHEN token BETWEEN 902621 AND 902627 THEN 'India' ELSE NULL END
-WHERE token BETWEEN 902601 AND 902639;
+WHERE token BETWEEN 902601 AND 902639 OR token BETWEEN 902670 AND 902679;
 
 -- The extra students: the stand-in email (their own token at thestrongrope.com: the synthetic-stack guard allows no blank one), no sign-in identity, never signed in; the exceptions are the ones the refusals need.
 INSERT INTO users (token, email, roleid, createdon, name, gender, mobile, firebase_uid, lastlogin) VALUES
@@ -65,9 +70,20 @@ INSERT INTO users (token, email, roleid, createdon, name, gender, mobile, fireba
   (902657, 'lk.902657@example.invalid', 0, '2025-01-15 10:00:00', 'Lk Member 902657', '1', '', NULL, NULL),
   (902658, '902658@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902658', '1', '', 'lk-uid-902658', NULL), (902659, '902659@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902659', '1', '', NULL, NULL),
   (902661, '902661@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902661', '1', '', NULL, NULL), (902662, '902662@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902662', '1', '', NULL, NULL),
-  (902663, '902663@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902663', '2', '', NULL, NULL), (902664, '902664@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902664', '1', '', NULL, NULL);
+  (902663, '902663@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902663', '2', '', NULL, NULL), (902664, '902664@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902664', '1', '', NULL, NULL),
+  (902665, '902665@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902665', NULL, '', NULL, NULL), (902666, '902666@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902666', '1', '', NULL, NULL),
+  (902667, '902667@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902667', '2', '', NULL, NULL),
+  (902681, '902681@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902681', '1', '', NULL, NULL), (902682, '902682@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902682', '1', '', NULL, NULL),
+  (902683, '902683@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902683', '1', '', NULL, NULL), (902684, '902684@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902684', '1', '', NULL, NULL),
+  (902685, '902685@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902685', '1', '', NULL, NULL), (902686, '902686@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902686', '1', '', NULL, NULL),
+  (902687, '902687@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902687', '1', '', NULL, NULL), (902688, '902688@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902688', '1', '', NULL, NULL),
+  (902689, '902689@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902689', '1', '', NULL, NULL), (902690, '902690@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902690', '1', '', NULL, NULL),
+  (902692, '902692@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902692', '1', '', NULL, NULL), (902693, '902693@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902693', '1', '', NULL, NULL),
+  (902694, '902694@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902694', '1', '', NULL, NULL), (902695, '902695@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902695', '1', '', NULL, NULL),
+  (902696, '902696@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902696', '1', '', NULL, NULL), (902697, '902697@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902697', '2', '', NULL, NULL),
+  (902698, '902698@thestrongrope.com', 0, '2025-01-15 10:00:00', 'Lk Member 902698', '1', '', NULL, NULL);
 
-INSERT INTO class_access (class_id, token) VALUES (9811, 902613);
+INSERT INTO class_access (class_id, token) VALUES (9811, 902613), (9811, 902617), (9813, 902617);
 
 INSERT INTO classes (id, code, language_id, link, name, class_level_id, started_on, teacher, gender, format, city, country, location, status, created_by) VALUES
   (9811, 'LK-G-811', 1, 'lklnk9811', 'Lk Class One', 3, '2025-09-01', 902615, 1, 'Offline', 'LkCity', 'India', 'Lk Hall', 'A', 902601),
@@ -108,7 +124,25 @@ INSERT INTO class_students (id, class_id, token_no, joined_on, mcq_admin, remove
   (982571, 9811, 902661, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
   (982572, 9811, 902662, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
   (982573, 9813, 902663, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
-  (982574, 9812, 902664, '2025-09-01', 0, NULL, NULL, NULL, 'A');
+  (982574, 9812, 902664, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982575, 9811, 902665, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982576, 9811, 902666, '2025-09-01', 0, '2025-10-01 00:00:00', 'Lk left', 902601, 'I'),
+  (982577, 9811, 902667, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982578, 9811, 902681, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982579, 9812, 902681, '2025-09-01', 0, '2025-10-01 00:00:00', 'Lk left', 902601, 'I'),
+  (982580, 9811, 902682, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982581, 9811, 902672, '2025-09-10', 0, NULL, NULL, NULL, 'A'),
+  (982582, 9811, 902683, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982583, 9811, 902684, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982584, 9812, 902684, '2025-09-01', 0, '2025-10-01 00:00:00', 'Lk left', 902601, 'I'),
+  (982585, 9814, 902684, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982586, 9811, 902685, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982587, 9811, 902686, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982588, 9811, 902687, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982589, 9811, 902688, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982590, 9811, 902692, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982591, 9813, 902697, '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982592, 9811, 902694, '2025-09-01', 0, NULL, NULL, NULL, 'A');
 UPDATE class_students SET created_at = CONCAT(joined_on, ' 08:00:00') WHERE class_id BETWEEN 9811 AND 9829;
 
 INSERT INTO class_sessions (id, class_id, teacher, conducted_on, conducted, duration, created_by, created_at) VALUES
@@ -209,9 +243,35 @@ INSERT INTO user_notifications (id, notification_id, user_token, is_read, create
   (982464, 982451, 902642, 0, '2025-10-03 10:00:00'), (982465, 982451, 902622, 0, '2025-10-03 10:00:00');
 
 INSERT INTO user_guardians (id, parent_token, child_token, relationship, status, source, created_by) VALUES
-  (982571, NULL, 902652, NULL, 'invited', 'link', 1);
+  (982571, NULL, 902652, NULL, 'invited', 'link', 1),
+  (982572, NULL, 902689, NULL, 'invited', 'link', 1);
 
 INSERT INTO token_aliases (old_token, member_token, linked_by) VALUES (902691, 902621, 902601);
+
+-- The claims (issue 177). Oldest first, so the newest of an extra student has the highest id. Valid ones expire in three days, the expired ones a day ago (PHP's date() runs in UTC).
+INSERT INTO student_claims (code, extra_token, created_by, status, expires_at, claimed_by_token) VALUES
+  ('c1a10000000000000000000000000011', 902681, (SELECT id FROM users WHERE token = 902601), 'valid', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000012', 902682, (SELECT id FROM users WHERE token = 902601), 'valid', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000013', 902683, (SELECT id FROM users WHERE token = 902601), 'valid', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000014', 902689, (SELECT id FROM users WHERE token = 902601), 'valid', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000015', 902685, (SELECT id FROM users WHERE token = 902614), 'valid', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000017', 902686, (SELECT id FROM users WHERE token = 902601), 'cancelled', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000018', 902686, (SELECT id FROM users WHERE token = 902601), 'used', UTC_TIMESTAMP() + INTERVAL 3 DAY, 902671),
+  ('c1a10000000000000000000000000016', 902686, (SELECT id FROM users WHERE token = 902601), 'valid', UTC_TIMESTAMP() - INTERVAL 1 DAY, NULL),
+  ('c1a10000000000000000000000000019', 902692, (SELECT id FROM users WHERE token = 902613), 'valid', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000021', 902684, (SELECT id FROM users WHERE token = 902613), 'valid', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000023', 902690, (SELECT id FROM users WHERE token = 902601), 'cancelled', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000024', 902690, (SELECT id FROM users WHERE token = 902601), 'used', UTC_TIMESTAMP() + INTERVAL 3 DAY, 902671),
+  ('c1a10000000000000000000000000025', 902690, (SELECT id FROM users WHERE token = 902601), 'waiting', UTC_TIMESTAMP() + INTERVAL 3 DAY, 902676),
+  ('c1a10000000000000000000000000026', 902690, (SELECT id FROM users WHERE token = 902601), 'waiting', UTC_TIMESTAMP() + INTERVAL 3 DAY, 902677),
+  ('c1a10000000000000000000000000022', 902690, (SELECT id FROM users WHERE token = 902601), 'valid', UTC_TIMESTAMP() - INTERVAL 1 DAY, NULL),
+  ('c1a10000000000000000000000000028', 902694, (SELECT id FROM users WHERE token = 902601), 'cancelled', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000027', 902694, (SELECT id FROM users WHERE token = 902601), 'valid', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000029', 902695, (SELECT id FROM users WHERE token = 902601), 'valid', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000030', 902695, (SELECT id FROM users WHERE token = 902601), 'used', UTC_TIMESTAMP() + INTERVAL 3 DAY, 902673),
+  ('c1a10000000000000000000000000033', 902696, (SELECT id FROM users WHERE token = 902601), 'waiting', UTC_TIMESTAMP() + INTERVAL 3 DAY, 902677),
+  ('c1a10000000000000000000000000031', 902687, (SELECT id FROM users WHERE token = 902601), 'valid', UTC_TIMESTAMP() + INTERVAL 3 DAY, NULL),
+  ('c1a10000000000000000000000000032', 902688, (SELECT id FROM users WHERE token = 902601), 'waiting', UTC_TIMESTAMP() + INTERVAL 3 DAY, 902677);
 
 -- classes_before_create replaces the link of every inserted class with a random string; an UPDATE keeps ours.
 UPDATE classes SET link = CONCAT('lklnk', id) WHERE id BETWEEN 9811 AND 9829;

@@ -34,8 +34,8 @@ internal sealed class ClassesJsonTests
     public void The_link_answers_audit_and_event_write_without_reflection()
     {
         var done = JsonSerializer.Serialize(new Features.AdminExtraStudentLink.AdminExtraStudentLinkSlice.LinkDone(true, 916402, [1, 2]), ClassesJson.Answers.LinkDone);
-        var audit = JsonSerializer.Serialize(new Features.AdminExtraStudentLink.AdminExtraStudentLinkSlice.LinkAudit("student_linked", 916401, 916402), ClassesJson.Default.LinkAudit);
-        var linked = JsonSerializer.Serialize(new Features.AdminExtraStudentLink.AdminExtraStudentLinkSlice.StudentLinked(916401, 916402, [1, 2], 916400), ClassesJson.Default.StudentLinked);
+        var audit = JsonSerializer.Serialize(new Domain.LinkMove.LinkAudit("student_linked", 916401, 916402), ClassesJson.Default.LinkAudit);
+        var linked = JsonSerializer.Serialize(new Domain.LinkMove.StudentLinked(916401, 916402, [1, 2], 916400), ClassesJson.Default.StudentLinked);
         var card = new MemberCard.Card(916402, "Member", 1, "m@example.invalid", null, null, null, "2026-12-01", null, [], []);
         var preview = new LinkPreview.Preview(card, new LinkPreview.Extra(916401, "Extra", []), []);
         var changed = JsonSerializer.Serialize(
@@ -46,5 +46,27 @@ internal sealed class ClassesJsonTests
         Assert.That(audit, Is.EqualTo("""{"change":"student_linked","fromToken":916401,"toToken":916402}"""));
         Assert.That(linked, Is.EqualTo("""{"fromToken":916401,"toToken":916402,"classIds":[1,2],"linkedBy":916400}"""));
         Assert.That(changed, Does.StartWith("""{"detail":"The records changed.","code":"records_changed","preview":{"member":{"token":916402"""));
+    }
+    // TC-CLAIM-X-03
+    [Test]
+    public void The_claim_answers_and_events_write_without_reflection()
+    {
+        var shared = JsonSerializer.Serialize(
+            new Features.AdminExtraStudentClaimShare.AdminExtraStudentClaimShareSlice.Shared("c0de", "https://account.example.invalid/claim/c0de", "2026-12-10T10:15:30"),
+            ClassesJson.Answers.ClaimShared);
+        var valid = JsonSerializer.Serialize(
+            new Features.AdminExtraStudentClaimState.AdminExtraStudentClaimStateSlice.ClaimState("valid", "2026-12-10T10:15:30", null),
+            ClassesJson.Answers.ClaimState);
+        var waiting = JsonSerializer.Serialize(
+            new Features.AdminExtraStudentClaimState.AdminExtraStudentClaimStateSlice.ClaimState("waiting", null, 916402),
+            ClassesJson.Answers.ClaimState);
+        var sharedEvent = JsonSerializer.Serialize(new StudentClaimShared(7, 916401, 916400), ClassesJson.Default.StudentClaimShared);
+        var waitingEvent = JsonSerializer.Serialize(new StudentClaimWaiting(7, 916401, 916402), ClassesJson.Default.StudentClaimWaiting);
+
+        Assert.That(shared, Is.EqualTo("""{"code":"c0de","url":"https://account.example.invalid/claim/c0de","expiresAt":"2026-12-10T10:15:30"}"""));
+        Assert.That(valid, Is.EqualTo("""{"state":"valid","expiresAt":"2026-12-10T10:15:30","claimedByToken":null}"""));
+        Assert.That(waiting, Is.EqualTo("""{"state":"waiting","expiresAt":null,"claimedByToken":916402}"""));
+        Assert.That(sharedEvent, Is.EqualTo("""{"claimId":7,"extraToken":916401,"sharedBy":916400}"""));
+        Assert.That(waitingEvent, Is.EqualTo("""{"claimId":7,"extraToken":916401,"memberToken":916402}"""));
     }
 }

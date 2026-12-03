@@ -45,10 +45,10 @@ public sealed class LinkRosterTests
         Assert.That(can.Last().Key, Is.EqualTo("link"));
     }
 
-    // Their reach is empty until issue 170, so the link is not offered.
+    // TC-LINK-R26-03: a gender admin, or a coordinator whose rule reaches the class, is offered the link there.
     [TestCase(3)]
     [TestCase(5)]
-    public async Task A_gender_admin_or_coordinator_is_not_offered_the_link(int role)
+    public async Task A_gender_admin_or_coordinator_is_offered_the_link_in_a_class_they_reach(int role)
     {
         var caller = await LinkKit.CallerAsync(GentsAdmin, role);
         if (role == 5)
@@ -62,7 +62,7 @@ public sealed class LinkRosterTests
 
         Assert.That(caller, Is.GreaterThan(0));
         Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
-        Assert.That(reply.Json!["can"]!["link"]!.GetValue<bool>(), Is.False);
+        Assert.That(reply.Json!["can"]!["link"]!.GetValue<bool>(), Is.True);
     }
 
     [Test]

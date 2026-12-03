@@ -22,7 +22,7 @@ internal static class LinkKit
     private static readonly string[] Tables =
     [
         "identity.users", "identity.token_aliases", "membership.member_profiles", "membership.class_registrations", "access.user_roles",
-        "classes.class_students", "classes.class_attendance", "classes.class_events_registration", "classes.student_transfers",
+        "classes.class_students", "classes.class_attendance", "classes.class_events_registration", "classes.student_transfers", "classes.student_claims",
         "assessment.spot_quiz_submissions", "assessment.spot_quiz_responses", "notifications.user_notifications", "platform.outbox",
     ];
 
@@ -37,7 +37,7 @@ internal static class LinkKit
           assessment.quiz_registrations, assessment.quiz_responses, assessment.spot_quiz_responses, assessment.spot_quiz_submissions,
           assessment.spot_quiz_questions, assessment.spot_quizzes,
           classes.class_attendance, classes.class_sessions, classes.class_students, classes.class_events_registration, classes.class_events,
-          classes.student_transfers, classes.class_audit_log, classes.teachers, classes.classes,
+          classes.student_transfers, classes.student_claims, classes.class_audit_log, classes.teachers, classes.classes,
           notifications.user_notifications, notifications.notifications, assessment.quiz_state restart identity cascade
         """);
 
@@ -97,6 +97,31 @@ internal static class LinkKit
         return string.Join(", ", counts);
     }
 
+    // Every row, as text, of every table the link reads or writes that holds either person (the extra student 916401 and the member 916402), and the class audit rows and the classes' events: the comparison of "unchanged".
+    public static async Task<string> RowsAsync()
+    {
+        var ids = $"(select id from identity.users where token in ({LinkKit.Extra}, {LinkKit.Member}))";
+        var tokens = $"({LinkKit.Extra}, {LinkKit.Member})";
+        (string Table, string Where)[] parts =
+        [
+            ("identity.users", $"token in {tokens}"), ("identity.token_aliases", $"old_token in {tokens} or member_token in {tokens}"),
+            ("membership.member_profiles", $"user_id in {ids}"), ("access.user_roles", $"user_id in {ids}"),
+            ("membership.class_registrations", $"token in {tokens}"), ("classes.class_students", $"token_no in {tokens}"),
+            ("classes.class_attendance", $"token in {tokens}"), ("classes.class_events_registration", $"token in {tokens}"),
+            ("classes.student_transfers", $"token_no in {tokens}"), ("assessment.spot_quiz_submissions", $"token in {tokens}"),
+            ("assessment.spot_quiz_responses", $"token in {tokens}"), ("notifications.user_notifications", $"user_token in {tokens}"),
+            ("classes.class_audit_log", "true"), ("platform.outbox", "event_type like 'classes.%'"),
+        ];
+        var text = new List<string>();
+        foreach (var (table, where) in parts)
+        {
+            text.Add(table + ": " + await TestDatabase.ScalarAsync<string>(
+                $"select coalesce(string_agg(t::text, ' | ' order by t::text), '') from {table} t where {where}", TestDatabase.OwnerConnection));
+        }
+
+        return string.Join("\n", text);
+    }
+
     public static async Task<int> CallerAsync(int token, int role)
     {
         var id = await MembershipTestKit.AddMemberAsync(token, "Link Caller " + token, "1");
@@ -107,6 +132,18 @@ internal static class LinkKit
 
         return id;
     }
+
+    /// <summary>Sets the profile gender of the person holding the token (null clears it).</summary>
+    public static Task SetGenderAsync(int token, string? gender) => TestDatabase.ExecuteAsync(
+        $"update membership.member_profiles set gender = {MembershipTestKit.Quote(gender)} where user_id = (select id from identity.users where token = {token})");
+
+    /// <summary>A class coordinator's rule (issue 170): it reaches the active classes of the city (set on a class with <see cref="SetCityAsync"/>).</summary>
+    public static Task AddCoordinatorRuleAsync(int ruleId, int token, int gender, string city) => TestDatabase.ExecuteAsync(
+        $"insert into access.class_access_rules (id, token, gender, note) values ({ruleId}, {token}, {gender}, 'link coordinator'); "
+        + $"insert into access.class_access_rule_conditions (rule_id, field, negate, value) values ({ruleId}, 'city', false, {MembershipTestKit.Quote(city)})");
+
+    public static Task SetCityAsync(int classId, string city) => TestDatabase.ExecuteAsync(
+        $"update classes.classes set city = {MembershipTestKit.Quote(city)} where id = {classId}");
 
     public static void AssertCoded(MembershipTestKit.Reply reply, HttpStatusCode status, string detail, string code)
     {
