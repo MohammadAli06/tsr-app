@@ -529,3 +529,25 @@ internal sealed class ClassEventRegistration
 
     public int? DeletedBy { get; set; }
 }
+
+/// <summary>A claim link for one extra student (PHP <c>student_claims</c>). The newest claim of an extra student is the highest <c>Id</c>. <c>CreatedBy</c> is the sharer's <c>identity.users.id</c>.</summary>
+internal sealed class StudentClaim
+{
+    public int Id { get; set; }
+
+    public string Code { get; set; } = string.Empty;
+
+    public int ExtraToken { get; set; }
+
+    public int CreatedBy { get; set; }
+
+    public string Status { get; set; } = "valid";
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public int? ClaimedByToken { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+}

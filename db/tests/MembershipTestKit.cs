@@ -25,6 +25,10 @@ internal sealed class MembershipTestKit : IDisposable
     public MembershipTestKit(string setting, string value) =>
         _factory = TestApi.Create().WithWebHostBuilder(builder => builder.UseSetting(setting, value));
 
+    /// <summary>The API under test with any change to its host (settings and services together).</summary>
+    public MembershipTestKit(Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder> configure) =>
+        _factory = TestApi.Create().WithWebHostBuilder(configure);
+
     /// <summary>A service of the API under test (for example the in-memory <c>MemberRateLimit</c>, to count who it tracks).</summary>
     public T Service<T>() where T : notnull => _factory.Services.GetRequiredService<T>();
 

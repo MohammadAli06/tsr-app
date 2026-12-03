@@ -4,7 +4,7 @@ Classes, levels, tags, schedules, sessions, attendance, enrolment, teachers, syl
 
 ## Status
 
-All 98 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
+All 102 operations are built; there is no `api/Planned.cs` (catalog: `docs/specs/initial-build/operations.csv`). One folder per
 slice under `api/features/<slice>/`, its contract in `spec/tests/<slice>.hurl`, shapes and per-route rules in `spec/api.yaml` and
 in each slice's header comment. `GET /class-levels` (`api/features/class-levels/ClassLevels.cs`) is the slice template.
 
@@ -15,12 +15,13 @@ in each slice's header comment. `GET /class-levels` (`api/features/class-levels/
 | `guide*`, `me-guide*`, `syllabus-*` | 7 | guides by level, a member's guide by slug, the syllabus |
 | `my-*`, `child-*`, `teacher-detail` | 6 | my and a child's attendance and performance, a child's classes, one teacher |
 | `registration-*`, `join-preview` | 3 | a waiting registrant's classes, place, the public join preview |
-| `admin-*` | 17 | syllabus, transfers, member lookup and enrolment by token, the extra-student link preview and the link itself (`capabilities/extra-student-link.md`), deactivated classes and candidates, teachers (list, training, import) |
+| `admin-*` | 19 | syllabus, transfers, member lookup and enrolment by token, the extra-student link preview and the link itself (`capabilities/extra-student-link.md`), the claim link's share and state read (`capabilities/claim-link.md`), deactivated classes and candidates, teachers (list, training, import) |
+| `claim-*` | 2 | a member opens a claim link, and accepts it (`GET /claims/{code}`, `POST /claims/{code}/accept`; `capabilities/claim-link.md`) |
 | `report-*` | 34 | the class reports, their CSV and downloads, the MCQ reports, the recitation leaderboard, the pending nudge |
 
 | Part | State |
 |---|---|
-| Schema `classes`, 16 tables: `classes`, `class_levels`, `tags`, `class_tags`, `class_schedules`, `topics`, `class_schedule_topics`, `class_sessions`, `class_attendance`, `class_students` (enrolment), `student_transfers`, `class_audit_log`, `teachers`, `teachers_history`, `syllabus`, `guides` | built; migration `Initial` |
+| Schema `classes`, 19 tables: `classes`, `class_levels`, `tags`, `class_tags`, `class_schedules`, `topics`, `class_schedule_topics`, `class_sessions`, `class_attendance`, `class_students` (enrolment), `student_transfers`, `class_audit_log`, `teachers`, `teachers_history`, `syllabus`, `guides`, `class_events`, `class_events_registration`, `student_claims` (the claim links; migration `StudentClaims`) | built; migration `Initial` |
 | Port `IClassScopes` (access), supplied from `api/ClassScopes.cs` (`Services.Replace`, because `AddAccess` registers first) | built; `IClassEnrolments` (membership) not yet: membership uses its default. No other public interface yet |
 | PHP's trigger on `classes` (the share `link`) | not ported as a trigger: `POST /classes` draws the link (ten random base-36 characters) |
 
@@ -71,7 +72,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 
 | Setting | Read by | Meaning |
 |---|---|---|
-| `TSR_PUBLIC_WEB_BASE` | `GET /me/guides/{slug}` | `share_url` is this plus `/guide.php?guide=<slug>`; null without the setting |
+| `TSR_PUBLIC_WEB_BASE` | `GET /me/guides/{slug}`, `POST /admin/extra-students/{token}/claim-link` | `share_url` is this plus `/guide.php?guide=<slug>`, null without the setting; the claim link is this plus `/claim/<code>`, and a share without the setting is 500 |
 
 ## Public routes (no sign-in), and why
 
@@ -81,7 +82,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 
 | Class | Key | Used by |
 |---|---|---|
-| 7200001 | member token (`domain/MemberLock.cs`) | POST /admin/members/{token}/enrolments; POST /admin/extra-students/{token}/link/{member_token} (both numbers, lowest first) |
+| 7200001 | member token (`domain/MemberLock.cs`) | POST /admin/members/{token}/enrolments; POST /admin/extra-students/{token}/link/{member_token} and POST /claims/{code}/accept (both numbers, lowest first); POST /admin/extra-students/{token}/claim-link (the extra student's number alone) |
 | 7300001 | teacher token | POST /reports/pending/nudge (the 24-hour rule is checked again under it) |
 
 ## Where things are
@@ -100,6 +101,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 | One report's query and rules | `api/domain/<Name>Report.cs` with its `*Rules`, `*Figures`, `*Weeks` or `*Grid` file; also `ActiveTeachers`, `ClassSessionHistory`, `SyllabusCatalogue`, `TeacherView`; `SummaryRows` is shared by summary and pending |
 | MCQ reports and the leaderboard | `api/domain/McqSummaryReport.cs`, `McqAdherenceReport.cs`, `McqAdherence.cs` (the pending report's MCQ query too), `ReportClasses.cs`, `AskedClassIds.cs`, `QuranLeaderboard.cs` (shared with the students report) |
 | Fixtures: which file, its tokens and ids, what resets | the header of `tools/classes-contract.sh` and of each `db/synthetic/classes-*-fixtures.sql` (PHP side: `tools/parity-php/classes-*-fixtures.sql`); `classes-bulk-cleanup.sql` first deletes the members a bulk add created |
+| The claim link: the claim's rules and reads, the move the link and the accept share | `api/domain/StudentClaims.cs` (+ `.Tests.cs`), `LinkMove.cs`; slices `features/admin-extra-student-claim-share/`, `admin-extra-student-claim-state/`, `claim-inspect/`, `claim-accept/`; database tests `db/tests/ClaimKit.cs`, `ClaimShareTests.cs`, `ClaimStateTests.cs`, `ClaimOpenTests.cs`, `ClaimAcceptTests.cs`, `ClaimRaceTests.cs`, `ClaimFailureTests.cs`, `ClaimTableTests.cs`, `LinkClaimsTests.cs`; Hurl `spec/tests/admin-extra-student-claim-share.hurl`, `admin-extra-student-claim-state.hurl`, `claim-inspect.hurl`, `claim-accept.hurl` (fixtures: tokens 902670 to 902698 in the link fixtures, claims C11 to C33) |
 | The extra-student link's contract: Hurl `spec/tests/extra-student-link.hurl` (one file, both sides: a super admin, a gender admin and coordinators within their reach); fixtures `db/synthetic/classes-link-fixtures.sql` and `tools/parity-php/classes-link-fixtures.sql` (tokens 902601 to 902699, classes 9811 to 9829, reset every run); what each member holds afterwards: `classes-link-holdings.sql` on each side |
 | Fixtures of the MCQ report, leaderboard and nudge files | `db/synthetic/reports2-fixtures.sql`, `tools/parity-php/reports2-fixtures.sql` |
 | Build notes, facts and decisions | `docs/specs/initial-build/`: `fill-b1-notes.md` to `fill-b5d-notes.md`, `lane-mcq-reports-notes.md`, `lane-small-notes.md`, `test-reports2-notes.md`, `schema-phase-design.md`, `schema-phase-tables.csv`, `schema-phase-notes.md` |
@@ -107,7 +109,7 @@ Other domains are read through their published `v_*` views in SQL: `membership.v
 ## Checks
 
 ```
-dotnet test domains/classes/api/tests   # the model: the 16 tables in schema "classes"; the *.Tests.cs beside the rules
+dotnet test domains/classes/api/tests   # the model: the 19 tables in schema "classes"; the *.Tests.cs beside the rules
 dotnet test db/tests                    # the migrated database: citext, no cross-schema key, the limited role's rights
 tools/classes-contract.sh test|parity   # loads and resets the fixtures, then every Hurl file but the three groups below; then writes build/<side>/link-holdings.txt (diff the two sides: LINK-Q1)
 tools/contract-reports2.sh test|parity  # report-mcq-*, report-quran-leaderboard*, report-pending-nudge* (classes-contract.sh skips them)
@@ -137,7 +139,9 @@ Database tests of this domain's writes and reports: `db/tests/ConductionWritesTe
 | `classes.syllabus_item_updated` | syllabusId, changedBy | PUT /admin/syllabus/{id} |
 | `classes.syllabus_item_deleted` | syllabusId, deletedBy | DELETE /admin/syllabus/{id} |
 | `classes.teacher_nudged` | teacherToken, senderToken, classIds | POST /reports/pending/nudge (with send true) |
-| `classes.student_linked` | fromToken, toToken, classIds, linkedBy | POST /admin/extra-students/{token}/link/{member_token} |
+| `classes.student_linked` | fromToken, toToken, classIds, linkedBy (the sharer, for an accept) | POST /admin/extra-students/{token}/link/{member_token}, POST /claims/{code}/accept (a move) |
+| `classes.student_claim_shared` | claimId, extraToken, sharedBy (never the code) | POST /admin/extra-students/{token}/claim-link |
+| `classes.student_claim_waiting` | claimId, extraToken, memberToken | POST /claims/{code}/accept (the records clash) |
 | `classes.teacher_training_changed` | token, salman, abuzar, miqdad, ammar, bilal, changedBy, batchId | POST /admin/teachers/training, POST /admin/teachers/import (one per teacher) |
 
 Consumed: none.

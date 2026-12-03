@@ -58,6 +58,8 @@ internal sealed class ClassesContext(DbContextOptions<ClassesContext> options) :
 
     public DbSet<ClassEventRegistration> ClassEventRegistrations => Set<ClassEventRegistration>();
 
+    public DbSet<StudentClaim> StudentClaims => Set<StudentClaim>();
+
     protected override void Configure(ModelBuilder modelBuilder)
     {
         ConfigureClasses(modelBuilder);
@@ -284,6 +286,17 @@ internal sealed class ClassesContext(DbContextOptions<ClassesContext> options) :
             registration.Property(r => r.Status).HasMaxLength(1).HasDefaultValue("A");
             registration.Property(r => r.CompletionDetails).HasMaxLength(3000);
             registration.Property(r => r.CreatedAt).HasDefaultValueSql(Now);
+        });
+
+        modelBuilder.Entity<StudentClaim>(claim =>
+        {
+            claim.Property(c => c.Code).HasMaxLength(32);
+            claim.Property(c => c.Status).HasMaxLength(9).HasDefaultValue("valid");
+            claim.Property(c => c.CreatedAt).HasDefaultValueSql(Now);
+            claim.Property(c => c.UpdatedAt).HasDefaultValueSql(Now);
+            claim.HasIndex(c => c.Code).IsUnique().HasDatabaseName("uq_student_claims_code");
+            claim.HasIndex(c => c.ExtraToken).HasDatabaseName("idx_student_claims_extra");
+            claim.ToTable(t => t.HasCheckConstraint("ck_student_claims_status", CheckSql.In("status", "valid", "used", "cancelled", "waiting")));
         });
     }
 }

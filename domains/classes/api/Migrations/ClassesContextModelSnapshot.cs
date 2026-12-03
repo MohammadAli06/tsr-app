@@ -1027,6 +1027,76 @@ namespace Tsr.Classes.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tsr.Classes.Api.StudentClaim", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ClaimedByToken")
+                        .HasColumnType("integer")
+                        .HasColumnName("claimed_by_token");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("citext")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("ExtraToken")
+                        .HasColumnType("integer")
+                        .HasColumnName("extra_token");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(9)
+                        .HasColumnType("citext")
+                        .HasDefaultValue("valid")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("uq_student_claims_code");
+
+                    b.HasIndex("ExtraToken")
+                        .HasDatabaseName("idx_student_claims_extra");
+
+                    b.ToTable("student_claims", "classes", t =>
+                        {
+                            t.HasCheckConstraint("ck_student_claims_code_length", "char_length(\"code\") <= 32");
+
+                            t.HasCheckConstraint("ck_student_claims_status", "status in ('valid', 'used', 'cancelled', 'waiting')");
+
+                            t.HasCheckConstraint("ck_student_claims_status_length", "char_length(\"status\") <= 9");
+                        });
+                });
+
             modelBuilder.Entity("Tsr.Classes.Api.StudentTransfer", b =>
                 {
                     b.Property<int>("Id")

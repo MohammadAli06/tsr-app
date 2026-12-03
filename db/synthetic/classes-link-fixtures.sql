@@ -19,9 +19,19 @@
  *   the reach cases (issue 170): 902661 and 902662 gents in 9811 (both linked), 902663 ladies in 9813 (linked), 902664 gents in 9812, 902665 no gender in 9811, 902666 gents with only a REMOVED row in 9811,
  *                   902667 ladies with a current row in the gents class 9811
  *   902691 is a retired number: an alias to the member 902621
+ *
+ * The claim link (issue 177; docs/specs/claim-link/plan.md, "Fixtures"). Members 902670 to 902679 keep their accounts (they sign in at the Auth emulator); the extra students 902680 to 902699 are made again every run.
+ *   members (gents unless said): 902671 cl_m1 accepts C11   902672 cl_m2 holds a row in 9811 (clashes with 902682)   902673 cl_m3 the refused and spent accepts   902674 cl_nog no gender   902675 cl_lady gender 2
+ *                   902676 cl_m6 the opener   902677 holds the waiting claims C26, C32 and C33 (no sign-in)   902678 cl_coord0 role 5 with no class rule   902679 and 902670 are linked to by section 14 (no sign-in)
+ *   extra students and claims (sharer 902601 unless said; code c1a1 + 26 zeros + the number): 902681 C11   902682 C12   902683 C13   902689 C14 (a guardian link: a blocker)   902685 C15 (sharer 902614, no link permission)
+ *                   902686 C17 cancelled, C18 used, C16 expired   902692 C19 (sharer 902613)   902684 C21 (sharer 902613)   902690 C23 cancelled, C24 used, C25 waiting, C26 waiting, C22 expired
+ *                   902693 none   902694 C28 cancelled, C27 valid   902695 C29 valid, C30 used   902696 C33 waiting   902697 ladies, none   902698 none   902687 C31   902688 C32 waiting (section 14)
+ *   C20 is a code no row holds.
  */
 DELETE FROM platform.outbox WHERE event_type = 'classes.student_linked' AND (payload->>'fromToken')::int BETWEEN 902600 AND 902699;
-DELETE FROM platform.admin_access_log WHERE token BETWEEN 902601 AND 902617;
+DELETE FROM platform.outbox WHERE event_type IN ('classes.student_claim_shared', 'classes.student_claim_waiting') AND (payload->>'extraToken')::int BETWEEN 902600 AND 902699;
+DELETE FROM classes.student_claims WHERE extra_token BETWEEN 902600 AND 902699;
+DELETE FROM platform.admin_access_log WHERE token BETWEEN 902601 AND 902617 OR token = 902678;
 DELETE FROM classes.class_audit_log WHERE class_id BETWEEN 9811 AND 9829;
 DELETE FROM identity.token_aliases WHERE old_token BETWEEN 902600 AND 902699;
 DELETE FROM notifications.user_notifications WHERE user_token BETWEEN 902600 AND 902699;
@@ -42,9 +52,9 @@ DELETE FROM classes.classes WHERE id BETWEEN 9811 AND 9829;
 DELETE FROM access.class_access_rule_conditions WHERE rule_id IN (982051, 982052, 982053);
 DELETE FROM access.class_access_rules WHERE id IN (982051, 982052, 982053);
 
-DELETE FROM access.user_roles WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 902641 AND 902699);
-DELETE FROM membership.member_profiles WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 902641 AND 902699);
-DELETE FROM identity.users WHERE token BETWEEN 902641 AND 902699;
+DELETE FROM access.user_roles WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 902641 AND 902669 OR token BETWEEN 902680 AND 902699);
+DELETE FROM membership.member_profiles WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 902641 AND 902669 OR token BETWEEN 902680 AND 902699);
+DELETE FROM identity.users WHERE token BETWEEN 902641 AND 902669 OR token BETWEEN 902680 AND 902699;
 
 INSERT INTO identity.users (token, email)
 SELECT v.token, v.email FROM (VALUES
@@ -54,7 +64,9 @@ SELECT v.token, v.email FROM (VALUES
   (902616, 'lk.902616@example.invalid'), (902617, 'lk.902617@example.invalid'),
   (902621, 'lk.902621@example.invalid'), (902622, 'lk.902622@example.invalid'), (902623, 'lk.902623@example.invalid'), (902624, 'lk.902624@example.invalid'), (902625, 'lk.902625@example.invalid'),
   (902626, 'lk.902626@example.invalid'), (902627, 'lk.902627@example.invalid'), (902627, 'lk.902627.b@example.invalid'),
-  (902631, 'lk.902631@example.invalid'), (902632, 'lk.902632@example.invalid'), (902633, 'lk.902633@example.invalid')
+  (902631, 'lk.902631@example.invalid'), (902632, 'lk.902632@example.invalid'), (902633, 'lk.902633@example.invalid'),
+  (902670, 'lk.902670@example.invalid'), (902671, 'lk.902671@example.invalid'), (902672, 'lk.902672@example.invalid'), (902673, 'lk.902673@example.invalid'), (902674, 'lk.902674@example.invalid'),
+  (902675, 'lk.902675@example.invalid'), (902676, 'lk.902676@example.invalid'), (902677, 'lk.902677@example.invalid'), (902678, 'lk.902678@example.invalid'), (902679, 'lk.902679@example.invalid')
 ) AS v (token, email)
 WHERE NOT EXISTS (SELECT 1 FROM identity.users u WHERE u.email = v.email);
 
@@ -64,23 +76,24 @@ INSERT INTO identity.users (token, email, firebase_uid, lastlogin) VALUES
   (902651, '902651@thestrongrope.com', NULL, NULL), (902652, '902652@thestrongrope.com', NULL, NULL), (902653, '902653@thestrongrope.com', NULL, NULL), (902654, '902654@thestrongrope.com', NULL, NULL), (902655, '902655@thestrongrope.com', NULL, NULL),
   (902656, '902656@thestrongrope.com', NULL, TIMESTAMPTZ '2025-10-01 10:00:00+00'), (902657, 'lk.902657@example.invalid', NULL, NULL), (902658, '902658@thestrongrope.com', 'lk-uid-902658', NULL), (902659, '902659@thestrongrope.com', NULL, NULL),
   (902661, '902661@thestrongrope.com', NULL, NULL), (902662, '902662@thestrongrope.com', NULL, NULL), (902663, '902663@thestrongrope.com', NULL, NULL), (902664, '902664@thestrongrope.com', NULL, NULL),
-  (902665, '902665@thestrongrope.com', NULL, NULL), (902666, '902666@thestrongrope.com', NULL, NULL), (902667, '902667@thestrongrope.com', NULL, NULL);
+  (902665, '902665@thestrongrope.com', NULL, NULL), (902666, '902666@thestrongrope.com', NULL, NULL), (902667, '902667@thestrongrope.com', NULL, NULL),
+  (902681, '902681@thestrongrope.com', NULL, NULL), (902682, '902682@thestrongrope.com', NULL, NULL), (902683, '902683@thestrongrope.com', NULL, NULL), (902684, '902684@thestrongrope.com', NULL, NULL), (902685, '902685@thestrongrope.com', NULL, NULL), (902686, '902686@thestrongrope.com', NULL, NULL), (902687, '902687@thestrongrope.com', NULL, NULL), (902688, '902688@thestrongrope.com', NULL, NULL), (902689, '902689@thestrongrope.com', NULL, NULL), (902690, '902690@thestrongrope.com', NULL, NULL), (902692, '902692@thestrongrope.com', NULL, NULL), (902693, '902693@thestrongrope.com', NULL, NULL), (902694, '902694@thestrongrope.com', NULL, NULL), (902695, '902695@thestrongrope.com', NULL, NULL), (902696, '902696@thestrongrope.com', NULL, NULL), (902697, '902697@thestrongrope.com', NULL, NULL), (902698, '902698@thestrongrope.com', NULL, NULL);
 
 UPDATE identity.users SET createdon = TIMESTAMPTZ '2025-01-15 10:00:00+00' WHERE token BETWEEN 902601 AND 902699;
 
 INSERT INTO membership.member_profiles (user_id, name, gender, mobile, city, country)
 SELECT u.id, 'Lk Member ' || u.token,
-  CASE WHEN u.token IN (902612, 902625, 902633, 902616, 902644, 902654, 902663, 902667) THEN '2' WHEN u.token IN (902626, 902665) THEN NULL ELSE '1' END,
-  CASE WHEN u.token >= 902641 THEN '' ELSE '+91000026' || right(u.token::text, 4) END,
+  CASE WHEN u.token IN (902612, 902625, 902633, 902616, 902644, 902654, 902663, 902667, 902675, 902697) THEN '2' WHEN u.token IN (902626, 902665, 902674) THEN NULL ELSE '1' END,
+  CASE WHEN u.token >= 902641 AND u.token NOT BETWEEN 902670 AND 902679 THEN '' ELSE '+91000026' || right(u.token::text, 4) END,
   CASE WHEN u.token BETWEEN 902621 AND 902627 THEN 'Pune' ELSE NULL END,
   CASE WHEN u.token BETWEEN 902621 AND 902627 THEN 'India' ELSE NULL END
 FROM identity.users u WHERE u.token BETWEEN 902601 AND 902699
 ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, gender = excluded.gender, mobile = excluded.mobile, city = excluded.city, country = excluded.country;
 
-DELETE FROM access.user_roles WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 902601 AND 902617);
+DELETE FROM access.user_roles WHERE user_id IN (SELECT id FROM identity.users WHERE token BETWEEN 902601 AND 902617 OR token = 902678);
 INSERT INTO access.user_roles (user_id, roleid)
 SELECT u.id, CASE WHEN u.token <= 902610 THEN 1 WHEN u.token = 902611 THEN 3 WHEN u.token = 902612 THEN 4 ELSE 5 END
-FROM identity.users u WHERE u.token BETWEEN 902601 AND 902613 OR u.token = 902617;
+FROM identity.users u WHERE u.token BETWEEN 902601 AND 902613 OR u.token IN (902617, 902678);
 
 INSERT INTO access.class_access_rules (id, token, gender, note, created_at) VALUES (982051, 902613, 1, 'Lk gents classes of LkCity', now());
 INSERT INTO access.class_access_rule_conditions (rule_id, field, negate, value) VALUES (982051, 'city', false, 'LkCity');
@@ -130,7 +143,22 @@ INSERT INTO classes.class_students (id, class_id, token_no, joined_on, mcq_admin
   (982574, 9812, 902664, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
   (982575, 9811, 902665, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
   (982576, 9811, 902666, DATE '2025-09-01', 0, TIMESTAMPTZ '2025-10-01 00:00:00+00', 'Lk left', 902601, 'I'),
-  (982577, 9811, 902667, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A');
+  (982577, 9811, 902667, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982578, 9811, 902681, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982579, 9812, 902681, DATE '2025-09-01', 0, TIMESTAMPTZ '2025-10-01 00:00:00+00', 'Lk left', 902601, 'I'),
+  (982580, 9811, 902682, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982581, 9811, 902672, DATE '2025-09-10', 0, NULL, NULL, NULL, 'A'),
+  (982582, 9811, 902683, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982583, 9811, 902684, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982584, 9812, 902684, DATE '2025-09-01', 0, TIMESTAMPTZ '2025-10-01 00:00:00+00', 'Lk left', 902601, 'I'),
+  (982585, 9814, 902684, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982586, 9811, 902685, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982587, 9811, 902686, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982588, 9811, 902687, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982589, 9811, 902688, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982590, 9811, 902692, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982591, 9813, 902697, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A'),
+  (982592, 9811, 902694, DATE '2025-09-01', 0, NULL, NULL, NULL, 'A');
 UPDATE classes.class_students SET created_at = joined_on + TIME '08:00' AT TIME ZONE 'UTC' WHERE class_id BETWEEN 9811 AND 9829;
 
 INSERT INTO classes.class_sessions (id, class_id, teacher, conducted_on, conducted, duration, created_by, created_at) VALUES
@@ -231,9 +259,38 @@ INSERT INTO notifications.user_notifications (id, notification_id, user_token, i
   (982464, 982451, 902642, 0, TIMESTAMPTZ '2025-10-03 10:00:00+00'), (982465, 982451, 902622, 0, TIMESTAMPTZ '2025-10-03 10:00:00+00');
 
 INSERT INTO membership.user_guardians (id, parent_token, child_token, relationship, status, source, created_by) VALUES
-  (982571, NULL, 902652, NULL, 'invited', 'link', 1);
+  (982571, NULL, 902652, NULL, 'invited', 'link', 1),
+  (982572, NULL, 902689, NULL, 'invited', 'link', 1);
 
 INSERT INTO identity.token_aliases (old_token, member_token, linked_by) VALUES (902691, 902621, 902601);
+
+-- The claims (issue 177). Oldest first, so the newest of an extra student is the last row inserted. Valid ones expire in three days, the expired ones a day ago.
+INSERT INTO classes.student_claims (code, extra_token, created_by, status, expires_at, claimed_by_token)
+SELECT v.code, v.extra, (SELECT id FROM identity.users WHERE token = v.sharer), v.status, date_trunc('second', now()) + v.span, v.claimed_by
+FROM (VALUES
+  ('c1a10000000000000000000000000011', 902681, 902601, 'valid', INTERVAL '3 days', NULL::int),
+  ('c1a10000000000000000000000000012', 902682, 902601, 'valid', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000013', 902683, 902601, 'valid', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000014', 902689, 902601, 'valid', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000015', 902685, 902614, 'valid', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000017', 902686, 902601, 'cancelled', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000018', 902686, 902601, 'used', INTERVAL '3 days', 902671),
+  ('c1a10000000000000000000000000016', 902686, 902601, 'valid', INTERVAL '-1 day', NULL),
+  ('c1a10000000000000000000000000019', 902692, 902613, 'valid', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000021', 902684, 902613, 'valid', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000023', 902690, 902601, 'cancelled', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000024', 902690, 902601, 'used', INTERVAL '3 days', 902671),
+  ('c1a10000000000000000000000000025', 902690, 902601, 'waiting', INTERVAL '3 days', 902676),
+  ('c1a10000000000000000000000000026', 902690, 902601, 'waiting', INTERVAL '3 days', 902677),
+  ('c1a10000000000000000000000000022', 902690, 902601, 'valid', INTERVAL '-1 day', NULL),
+  ('c1a10000000000000000000000000028', 902694, 902601, 'cancelled', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000027', 902694, 902601, 'valid', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000029', 902695, 902601, 'valid', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000030', 902695, 902601, 'used', INTERVAL '3 days', 902673),
+  ('c1a10000000000000000000000000033', 902696, 902601, 'waiting', INTERVAL '3 days', 902677),
+  ('c1a10000000000000000000000000031', 902687, 902601, 'valid', INTERVAL '3 days', NULL),
+  ('c1a10000000000000000000000000032', 902688, 902601, 'waiting', INTERVAL '3 days', 902677)
+) AS v (code, extra, sharer, status, span, claimed_by);
 
 SELECT setval(pg_get_serial_sequence('classes.class_students', 'id'), greatest((SELECT max(id) FROM classes.class_students), 982999));
 SELECT setval(pg_get_serial_sequence('classes.class_sessions', 'id'), greatest((SELECT max(id) FROM classes.class_sessions), 1));

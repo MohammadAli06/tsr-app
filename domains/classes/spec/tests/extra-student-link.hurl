@@ -1,6 +1,6 @@
 # GET and POST /admin/extra-students/{token}/link/{member_token} contract (issue 169, LINK-R1 to R17 and Q1): the preview and the link of an extra student to the member they really are, for a super admin. Runs against any implementation.
 # Variables: base_url and auth_<alias>. LINK fixtures (db/synthetic/classes-link-fixtures.sql, reset by tools/classes-contract.sh: every link here removes an extra student, so every run starts from a full reset). The header of that file maps
-# every token. Ten super admins (lk_op1 to lk_op10) share the calls because one operator may preview and link 30 times an hour; no operator makes more than 10 here. lk_plain holds no link permission.
+# every token. Ten super admins (lk_op1 to lk_op10) share the calls because one operator may preview and link 30 times an hour; no operator makes more than 10 here (lk_op1: 5, with the two links of section 14). lk_plain holds no link permission.
 # The gents admin (lk_gadmin 902611), the ladies admin (lk_ladmin 902612) and the coordinators (lk_coord 902613, assigned class 9811; lk_coord2 902617, assigned 9811 and 9813) are in section 13 (issue 170); none makes more than 11 calls.
 # After the run tools/classes-contract.sh prints what each linked member holds (build/<side>/link-holdings.txt): the two sides are compared by diffing those files (LINK-Q1).
 # Not seen over HTTP: the 30 an hour limit (LINK-R18: it would need 31 calls by one operator and a restart between runs; db/tests), more than 500 conflicts or resolutions (LINK-R10, db/tests), a failure in the middle of the move
@@ -926,3 +926,25 @@ Authorization: {{auth_lk_gadmin}}
 HTTP 200
 [Asserts]
 jsonpath "$.can.link" == true
+
+# 14. The link closes the extra student's open claims (issue 177, LINK-R28). lk_op1: 2 calls, 5 in all in this file. 902687 holds a valid claim (C31), 902688 a waiting one (C32, parked by 902677): after the
+# link both are used, by the member linked to (902679 and 902670), over the member whose claim was waiting. The holdings files show the claims on both sides (the 12th block).
+POST {{base_url}}/admin/extra-students/902687/link/902679
+Authorization: {{auth_lk_op1}}
+{"resolutions": []}
+HTTP 200
+[Asserts]
+jsonpath "$.linked" == true
+jsonpath "$.memberToken" == 902679
+jsonpath "$.classIds" count == 1
+jsonpath "$.classIds[0]" == 9811
+
+POST {{base_url}}/admin/extra-students/902688/link/902670
+Authorization: {{auth_lk_op1}}
+{"resolutions": []}
+HTTP 200
+[Asserts]
+jsonpath "$.linked" == true
+jsonpath "$.memberToken" == 902670
+jsonpath "$.classIds" count == 1
+jsonpath "$.classIds[0]" == 9811
