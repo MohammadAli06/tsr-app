@@ -4,6 +4,9 @@ namespace Tsr.Classes.Api;
 
 // The answer and event types of the report-* slices. The context itself is declared in ClassesJson.cs.
 [JsonSerializable(typeof(Features.ReportActiveTeachers.ReportActiveTeachersSlice.Answer), TypeInfoPropertyName = "ReportActiveTeachers")]
+[JsonSerializable(typeof(Features.ReportStudentMatrix.ReportStudentMatrixSlice.Answer), TypeInfoPropertyName = "ReportStudentMatrix")]
+[JsonSerializable(typeof(Domain.StudentMatrix.Row), TypeInfoPropertyName = "ReportStudentMatrixRow")]
+[JsonSerializable(typeof(IReadOnlyList<Domain.StudentMatrix.Row>), TypeInfoPropertyName = "ReportStudentMatrixRowList")]
 [JsonSerializable(typeof(Features.ReportClassSessionHistory.ReportClassSessionHistorySlice.Answer), TypeInfoPropertyName = "ReportClassSessionHistory")]
 [JsonSerializable(typeof(Features.ReportClassSessions.ReportClassSessionsSlice.Answer), TypeInfoPropertyName = "ReportClassSessions")]
 [JsonSerializable(typeof(Features.ReportConduction.ReportConductionSlice.Answer), TypeInfoPropertyName = "ReportConduction")]

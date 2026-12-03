@@ -72,6 +72,8 @@ using Tsr.Classes.Api.Features.ReportClassSessionHistory;
 using Tsr.Classes.Api.Features.ReportClassSessionHistoryDownload;
 using Tsr.Classes.Api.Features.ReportActiveTeachers;
 using Tsr.Classes.Api.Features.ReportActiveTeachersDownload;
+using Tsr.Classes.Api.Features.ReportStudentMatrix;
+using Tsr.Classes.Api.Features.ReportStudentMatrixDownload;
 using Tsr.Classes.Api.Features.ReportClassSessions;
 using Tsr.Classes.Api.Features.ReportClassSessionsAll;
 using Tsr.Classes.Api.Features.ReportConduction;
@@ -234,6 +236,8 @@ public static class ClassesModule
         routes.MapReportSubjectConductionDownload();
         routes.MapReportActiveTeachers();
         routes.MapReportActiveTeachersDownload();
+        routes.MapReportStudentMatrix();
+        routes.MapReportStudentMatrixDownload();
         routes.MapReportClassSessions();
         routes.MapReportClassSessionsAll();
         routes.MapReportClassSessionHistory();
