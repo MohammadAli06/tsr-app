@@ -9,6 +9,7 @@ import '../models/pending_report.dart';
 import '../models/mcq_adherence_report.dart';
 import '../models/mcq_summary_report.dart';
 import '../models/quran_leaderboard.dart';
+import '../models/student_matrix.dart';
 import '../models/student_performance.dart';
 import '../models/subject_conduction_report.dart';
 import '../models/tsr_report.dart';
@@ -165,6 +166,15 @@ class ReportsRepository {
       queryParameters: {'gender': ?gender, 'from': ?from, 'to': ?to},
     );
     return StudentsReport.fromJson(body);
+  }
+
+  /// [months] is 3, 6 or 12; the server answers 422 for anything else.
+  Future<StudentMatrix> getStudentMatrix({required int months}) async {
+    final body = await _apiClient.get<dynamic>(
+      AppConstants.reportsStudentMatrixEndpoint,
+      queryParameters: {'months': months},
+    );
+    return StudentMatrix.fromJson(body);
   }
 
   /// [from] and [to] are `YYYY-MM-DD`; null asks for the last 14 days.

@@ -9,6 +9,7 @@ import '../models/pending_report.dart';
 import '../models/mcq_adherence_report.dart';
 import '../models/mcq_summary_report.dart';
 import '../models/quran_leaderboard.dart';
+import '../models/student_matrix.dart';
 import '../models/student_performance.dart';
 import '../models/subject_conduction_report.dart';
 import '../models/tsr_report.dart';
@@ -166,6 +167,13 @@ final studentsReportProvider = FutureProvider.autoDispose
         from: query.from,
         to: query.to,
       ),
+      retry: (retryCount, error) => null,
+    );
+
+/// The student matrix for the last 3, 6 or 12 months.
+final studentMatrixProvider = FutureProvider.autoDispose
+    .family<StudentMatrix, int>(
+      (ref, months) => ReportsRepository().getStudentMatrix(months: months),
       retry: (retryCount, error) => null,
     );
 

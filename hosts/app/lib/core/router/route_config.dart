@@ -167,6 +167,7 @@ abstract class AppRoutes {
   static const adminWeeklyReport = '/admin/reports/weekly';
   static const adminSummaryReport = '/admin/reports/summary';
   static const adminStudentPerformance = '/admin/reports/students';
+  static const adminStudentMatrix = '/admin/reports/student-matrix';
   static const adminTsrReport = '/admin/reports/tsr';
   static const adminPendingReport = '/admin/reports/pending';
   static const adminSubjectConduction = '/admin/reports/subject-conduction';
@@ -231,6 +232,7 @@ abstract class AppRoutes {
     adminWeeklyReport,
     adminSummaryReport,
     adminStudentPerformance,
+    adminStudentMatrix,
     adminTsrReport,
     adminPendingReport,
     adminSubjectConduction,
@@ -506,6 +508,7 @@ abstract class RouteNames {
   static const adminWeeklyReport = 'adminWeeklyReport';
   static const adminSummaryReport = 'adminSummaryReport';
   static const adminStudentPerformance = 'adminStudentPerformance';
+  static const adminStudentMatrix = 'adminStudentMatrix';
   static const adminTsrReport = 'adminTsrReport';
   static const adminPendingReport = 'adminPendingReport';
   static const adminSubjectConduction = 'adminSubjectConduction';
