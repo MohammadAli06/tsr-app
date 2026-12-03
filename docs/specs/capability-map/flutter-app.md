@@ -1,6 +1,6 @@
 # Capability map: the Flutter app (tsr-account `mobile/`, version 1.6.0+23)
 
-Since 26 Nov 2026 the same app is `hosts/app` in this repository (1.7.0+25, tsr-account 1.7.0 `595b853c` since 3 Dec 2026). The rows below were read at 1.6.0 and have not been read again.
+Since 26 Nov 2026 the same app is `hosts/app` in this repository (1.8.0+26, tsr-account 1.8.0 `fb99a56e` since 3 Dec 2026). The rows below were read at 1.6.0 and have not been read again.
 
 Read on 15 Nov 2026 from source. Nothing was built or run: every statement is from reading code and docs.
 
