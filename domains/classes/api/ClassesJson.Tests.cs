@@ -34,8 +34,8 @@ internal sealed class ClassesJsonTests
     public void The_link_answers_audit_and_event_write_without_reflection()
     {
         var done = JsonSerializer.Serialize(new Features.AdminExtraStudentLink.AdminExtraStudentLinkSlice.LinkDone(true, 916402, [1, 2]), ClassesJson.Answers.LinkDone);
-        var audit = JsonSerializer.Serialize(new Features.AdminExtraStudentLink.AdminExtraStudentLinkSlice.LinkAudit("student_linked", 916401, 916402), ClassesJson.Default.LinkAudit);
-        var linked = JsonSerializer.Serialize(new Features.AdminExtraStudentLink.AdminExtraStudentLinkSlice.StudentLinked(916401, 916402, [1, 2], 916400), ClassesJson.Default.StudentLinked);
+        var audit = JsonSerializer.Serialize(new Domain.LinkMove.LinkAudit("student_linked", 916401, 916402), ClassesJson.Default.LinkAudit);
+        var linked = JsonSerializer.Serialize(new Domain.LinkMove.StudentLinked(916401, 916402, [1, 2], 916400), ClassesJson.Default.StudentLinked);
         var card = new MemberCard.Card(916402, "Member", 1, "m@example.invalid", null, null, null, "2026-12-01", null, [], []);
         var preview = new LinkPreview.Preview(card, new LinkPreview.Extra(916401, "Extra", []), []);
         var changed = JsonSerializer.Serialize(

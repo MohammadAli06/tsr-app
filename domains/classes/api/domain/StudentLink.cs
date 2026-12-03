@@ -15,6 +15,8 @@ internal enum LinkStatus
     OtherGender,
     TooManyConflicts,
     RecordsChanged,
+    ClaimUnavailable,
+    MemberGenderUnknown,
 }
 
 internal sealed record LinkPerson(int UserId, int Token, string? Name, string? Email, int? Gender, bool HasFirebaseLink, bool HasSignedIn);

@@ -22,7 +22,7 @@ internal static class LinkKit
     private static readonly string[] Tables =
     [
         "identity.users", "identity.token_aliases", "membership.member_profiles", "membership.class_registrations", "access.user_roles",
-        "classes.class_students", "classes.class_attendance", "classes.class_events_registration", "classes.student_transfers",
+        "classes.class_students", "classes.class_attendance", "classes.class_events_registration", "classes.student_transfers", "classes.student_claims",
         "assessment.spot_quiz_submissions", "assessment.spot_quiz_responses", "notifications.user_notifications", "platform.outbox",
     ];
 
@@ -37,7 +37,7 @@ internal static class LinkKit
           assessment.quiz_registrations, assessment.quiz_responses, assessment.spot_quiz_responses, assessment.spot_quiz_submissions,
           assessment.spot_quiz_questions, assessment.spot_quizzes,
           classes.class_attendance, classes.class_sessions, classes.class_students, classes.class_events_registration, classes.class_events,
-          classes.student_transfers, classes.class_audit_log, classes.teachers, classes.classes,
+          classes.student_transfers, classes.student_claims, classes.class_audit_log, classes.teachers, classes.classes,
           notifications.user_notifications, notifications.notifications, assessment.quiz_state restart identity cascade
         """);
 

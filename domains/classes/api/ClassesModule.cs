@@ -196,6 +196,7 @@ public static class ClassesModule
         routes.MapAdminMemberEnrol();
         routes.MapAdminExtraStudentLinkPreview();
         routes.MapAdminExtraStudentLink();
+        routes.MapPlannedRoutes();
         routes.MapReportConduction();
         routes.MapReportConductionDownload();
         routes.MapReportConductionAll();
