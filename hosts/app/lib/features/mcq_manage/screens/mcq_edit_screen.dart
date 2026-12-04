@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/services/form_draft_store.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/form_draft_mixin.dart';
+import '../../../core/widgets/unfinished_draft_card.dart';
 import '../../../core/widgets/widgets.dart';
 import '../models/mcq_manage.dart';
 import '../providers/mcq_manage_provider.dart';
@@ -25,8 +30,33 @@ class McqEditScreen extends ConsumerStatefulWidget {
   ConsumerState<McqEditScreen> createState() => _McqEditScreenState();
 }
 
-class _McqEditScreenState extends ConsumerState<McqEditScreen> {
+class _McqEditScreenState extends ConsumerState<McqEditScreen>
+    with FormDraftMixin<McqEditScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  /// A new quiz is kept per class (the screen is always opened for a class);
+  /// an edit is kept per quiz.
+  @override
+  String get draftKind => FormDraftKind.mcq;
+
+  @override
+  String get draftRecordId => widget.isEdit
+      ? 'class:${widget.classId}:quiz:${widget.quizId}'
+      : 'class:${widget.classId}:new';
+
+  @override
+  Map<String, dynamic> draftSnapshot() => {
+    'name': _nameController.text,
+    'topic': _topicController.text,
+    'restrictToClass': _restrictToClass,
+    'questions': [for (final q in _questions) q.toJson()],
+  };
+
+  /// The set as the server sent it, for an edit; "Start over" returns to it.
+  McqManageDetail? _serverDetail;
+
+  /// Changes each "Start over" so every field is rebuilt from its new value.
+  int _epoch = 0;
 
   final _nameController = TextEditingController();
   final _topicController = TextEditingController();
@@ -49,6 +79,112 @@ class _McqEditScreenState extends ConsumerState<McqEditScreen> {
       return 'Please enter a topic';
     }
     return null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    initDrafts();
+    if (widget.isEdit) return;
+    _tryRestore(loadDraft());
+    draftReady();
+  }
+
+  /// Shows [draft] in the fields. Nothing is changed unless all of it reads;
+  /// a draft that does not is reported, dropped, and the form stays as it was.
+  void _tryRestore(FormDraft? draft) {
+    if (draft == null) return;
+    try {
+      final f = draft.fields;
+      final name = f['name'] as String;
+      final topic = f['topic'] as String;
+      final restrict = f['restrictToClass'] as bool;
+      final questions = [
+        for (final q in f['questions'] as List)
+          McqManageQuestion.fromJson(Map<String, dynamic>.from(q as Map)),
+      ];
+      _nameController.text = name;
+      _topicController.text = topic;
+      _restrictToClass = restrict;
+      _setQuestions(questions);
+      draftRestored = true;
+    } catch (e, s) {
+      reportUnreadableDraft(e, s);
+      unawaited(discardDraft());
+    }
+  }
+
+  void _setQuestions(List<McqManageQuestion> questions) {
+    _questions
+      ..clear()
+      ..addAll(questions);
+    _questionKeys
+      ..clear()
+      ..addAll(List.generate(questions.length, (_) => GlobalKey()));
+  }
+
+  void _loadServerDetail(McqManageDetail detail) {
+    _nameController.text = detail.name;
+    _topicController.text = detail.topic ?? '';
+    _restrictToClass = detail.restrictToClass == 1;
+    _setQuestions(detail.questions);
+  }
+
+  Future<void> _startOver() async {
+    setState(() {
+      draftRestored = false;
+      _epoch++;
+      final detail = _serverDetail;
+      if (detail != null) {
+        _loadServerDetail(detail);
+      } else {
+        _nameController.clear();
+        _topicController.clear();
+        _restrictToClass = true;
+        _setQuestions(const []);
+      }
+    });
+    await discardDraft();
+  }
+
+  Future<void> _askAboutChangedSet(FormDraft draft) async {
+    if (!mounted) return;
+    final choice = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('This quiz changed'),
+        content: const Text(
+          'This quiz changed since you started this edit. Your unfinished '
+          'version and the current quiz are different. Nothing is replaced '
+          'until you choose.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'later'),
+            child: const Text('Decide later'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'current'),
+            child: const Text('Use the current quiz'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'mine'),
+            child: const Text('Keep my version'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'mine':
+        setState(() => _tryRestore(draft));
+        await keepDraftAgainstCurrentBaseline();
+      case 'current':
+        await discardDraft();
+      default:
+        context.pop();
+    }
   }
 
   @override
@@ -90,16 +226,19 @@ class _McqEditScreenState extends ConsumerState<McqEditScreen> {
     if (_initialized) return;
     _initialized = true;
 
-    _nameController.text = detail.name;
-    _topicController.text = detail.topic ?? '';
-    _restrictToClass = detail.restrictToClass == 1;
+    _serverDetail = detail;
+    draftBaseline = mcqFingerprint(detail);
+    _loadServerDetail(detail);
 
-    _questions
-      ..clear()
-      ..addAll(detail.questions);
-    _questionKeys
-      ..clear()
-      ..addAll(List.generate(detail.questions.length, (_) => GlobalKey()));
+    final draft = loadDraft();
+    if (draft != null && draft.baseline == draftBaseline) {
+      _tryRestore(draft);
+    } else if (draft != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_askAboutChangedSet(draft)),
+      );
+    }
+    draftReady();
   }
 
   Widget _buildScaffold(
@@ -111,10 +250,13 @@ class _McqEditScreenState extends ConsumerState<McqEditScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
+          onChanged: draftTouched,
           child: ListView(
+            key: ValueKey(_epoch),
             controller: _scrollController,
             padding: const EdgeInsets.all(16),
             children: [
+              if (draftRestored) DraftRestoredBanner(onStartOver: _startOver),
               _buildQuizDetailsCard(context, topicsAsync),
               const SizedBox(height: 20),
               _buildQuestionsHeader(context),
@@ -441,6 +583,8 @@ class _McqEditScreenState extends ConsumerState<McqEditScreen> {
             : 'Quiz created successfully',
       );
       ref.invalidate(mcqManageListProvider(widget.classId));
+      await finishDraft();
+      if (!mounted) return;
       context.pop();
     } catch (e) {
       if (!mounted) return;
@@ -468,6 +612,9 @@ class _McqEditScreenState extends ConsumerState<McqEditScreen> {
   }
 
   Widget _buildErrorScaffold(BuildContext context, Object error) {
+    // A set the member can no longer reach has no draft worth keeping. Offline
+    // or any other failure says nothing about access, so the draft stays.
+    if (isAccessRefused(error)) unawaited(discardDraft());
     return Scaffold(
       appBar: AppBar(title: const Text('Edit Quiz')),
       body: AppErrorView(

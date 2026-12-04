@@ -180,7 +180,7 @@ void main() {
   });
 
   testWidgets(
-    'Message opens WhatsApp on that teacher with a note naming the class',
+    'TC-1188-R1-04: Message opens WhatsApp on that teacher with the reminder wording',
     (tester) async {
       final launched = <Uri>[];
       await tester.pumpWidget(_wrap(launched: launched));
@@ -192,8 +192,8 @@ void main() {
       final uri = launched.single;
       expect(uri.host, 'wa.me');
       expect(uri.path, '/919000000001');
-      expect(uri.queryParameters['text'], contains('C1'));
-      expect(uri.queryParameters['text'], contains('Form not submitted'));
+      final row = _row(3, 'C1', detail: 'Form not submitted');
+      expect(uri.queryParameters['text'], thisWeekMessage('cform', row));
     },
   );
 

@@ -78,6 +78,10 @@ abstract class AppRoutes {
   // needs an account, so a signed-out person signs in and returns to it.
   static const parentInviteLink = '/link/:code';
 
+  // A claim link (#1136), by the claim's random code. Protected: accepting
+  // needs an account, so a signed-out person signs in and returns to it.
+  static const claimLink = '/claim/:code';
+
   // A guide link: the web's guide page, `/guide.php?guide=<slug>` (#1138).
   // Protected: only students and teachers read it, so a signed-out person
   // signs in and returns to it.
@@ -295,6 +299,10 @@ abstract class AppRoutes {
   static bool isParentInviteLink(String path) =>
       path.startsWith('/link/') && path.length > '/link/'.length;
 
+  /// Whether a path is a claim link, `/claim/<code>` (#1136).
+  static bool isClaimLink(String path) =>
+      path.startsWith('/claim/') && path.length > '/claim/'.length;
+
   /// Whether a path is a guide link, `/guide.php` (#1138), with or without its
   /// query: the guide is named by `?guide=`, and a saved link keeps it.
   static bool isGuideLink(String path) =>
@@ -306,6 +314,7 @@ abstract class AppRoutes {
       isJoinLink(path) ||
       isArticleLink(path) ||
       isParentInviteLink(path) ||
+      isClaimLink(path) ||
       isGuideLink(path);
 
   /// Check if a route path requires admin permissions.
@@ -462,6 +471,7 @@ abstract class RouteNames {
   static const mcqLink = 'mcqLink';
   static const joinLink = 'joinLink';
   static const parentInviteLink = 'parentInviteLink';
+  static const claimLink = 'claimLink';
   static const guideLink = 'guideLink';
   static const classConduction = 'classConduction';
   static const classConductionAdd = 'classConductionAdd';

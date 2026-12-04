@@ -31,6 +31,7 @@ import 'core/router/app_router.dart';
 import 'core/network/api_client.dart';
 import 'core/constants/app_constants.dart';
 import 'core/models/user.dart';
+import 'core/services/form_draft_store.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/scheduled_notification_service.dart';
 import 'core/version/version_gate.dart';
@@ -108,6 +109,9 @@ final appInitializationProvider = FutureProvider<void>((ref) async {
     Hive.openBox(AppConstants.offlineBoxKey),
     Hive.openBox(AppConstants.bookmarksBoxKey),
   ]);
+
+  // Unfinished forms untouched for 7 days are gone.
+  await FormDraftStore().sweepExpired();
 
   // Initialize API client
   ApiClient().initialize();

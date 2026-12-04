@@ -9,6 +9,7 @@ import '../../parent/widgets/add_parent_dialog.dart';
 import '../models/class_manage.dart';
 import '../providers/class_manage_provider.dart';
 import 'bulk_add_students_dialog.dart';
+import 'claim_link_section.dart';
 import 'link_student_dialog.dart';
 import 'manage_common.dart';
 
@@ -157,15 +158,20 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
     }
   }
 
-  Future<void> _link(ManagedStudent s, ClassManageNotifier notifier) async {
+  Future<void> _link(
+    ManagedStudent s,
+    ClassManageNotifier notifier, {
+    int? memberToken,
+  }) async {
     final linked = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => LinkStudentDialog(
         extraName: s.name,
-        onPreview: (memberToken) => notifier.linkPreview(s.token, memberToken),
-        onLink: (memberToken, resolutions) =>
-            notifier.linkStudent(s.token, memberToken, resolutions),
+        initialMemberToken: memberToken,
+        onPreview: (token) => notifier.linkPreview(s.token, token),
+        onLink: (token, resolutions) =>
+            notifier.linkStudent(s.token, token, resolutions),
       ),
     );
     if (linked == true && mounted) {
@@ -182,7 +188,9 @@ class _ManageStudentsTabState extends ConsumerState<ManageStudentsTab> {
       context: context,
       builder: (_) => _EditStudentDialog(
         student: s,
-        onLink: can.link && s.extraStudent ? () => _link(s, notifier) : null,
+        onLink: can.link && s.extraStudent
+            ? (memberToken) => _link(s, notifier, memberToken: memberToken)
+            : null,
       ),
     );
     if (result == null) return;
@@ -434,8 +442,10 @@ class _TransferList extends StatelessWidget {
 class _EditStudentDialog extends StatefulWidget {
   final ManagedStudent student;
 
-  /// Set only for a super admin looking at an extra student (#1135).
-  final VoidCallback? onLink;
+  /// Set only for someone who may link, looking at an extra student (#1135).
+  /// Called with a member token to start from, or null for an empty field.
+  /// Its presence also shows the claim link section (#1136).
+  final void Function(int? memberToken)? onLink;
 
   const _EditStudentDialog({required this.student, this.onLink});
 
@@ -479,14 +489,23 @@ class _EditStudentDialogState extends State<_EditStudentDialog> {
             field('Email', _email),
             field('Mobile', _mobile),
             field('Notes', _notes, lines: 3),
-            if (widget.onLink != null)
+            if (widget.onLink != null) ...[
               OutlinedButton(
                 onPressed: () {
                   Navigator.of(context).pop();
-                  widget.onLink!();
+                  widget.onLink!(null);
                 },
                 child: const Text('Link to an existing member'),
               ),
+              const SizedBox(height: AppTheme.spacingSM),
+              ClaimLinkSection(
+                extraToken: widget.student.token,
+                onLinkMember: (memberToken) {
+                  Navigator.of(context).pop();
+                  widget.onLink!(memberToken);
+                },
+              ),
+            ],
           ],
         ),
       ),

@@ -21,7 +21,7 @@ void main() {
     await refreshHome($);
 
     // Positive first: the My Classes widget lists AYD1 on the home screen.
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
     expect(admin.manageTab, findsNothing);
 
     await pushRoute($, '/admin');
@@ -41,7 +41,7 @@ void main() {
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 
     // One class, so the screen goes straight to its dashboard.
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
     expect(classes.managingHeader, findsNothing);
     expect(classes.miqdadClassCard, findsNothing);
     expect($('AYP1'), findsNothing);

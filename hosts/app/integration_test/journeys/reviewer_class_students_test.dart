@@ -23,7 +23,7 @@ void main() {
       final classes = ClassListScreenObject($);
       final manage = ManageClassScreenObject($);
 
-      await classes.demoClassCard.waitUntilVisible();
+      await classes.demoClassCard.scrollTo();
       await classes.demoClassCard.tap();
       await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 

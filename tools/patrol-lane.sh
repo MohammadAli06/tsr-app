@@ -42,6 +42,7 @@ COHORT="$ACCOUNT_DIR/migrations/2026_09_06_reviewer_demo_cohort.sql"
 CATALOG="$ACCOUNT_DIR/web/data/app_versions.json"
 PERSONA_TEARDOWN="$ACCOUNT_DIR/scripts/persona-cohort-teardown.sql"
 PERSONA_SEED="$ACCOUNT_DIR/scripts/persona-cohort.sql"
+PERSONA_SCHEMA_MIGRATIONS="2026_11_20_token_aliases.sql 2026_11_25_students_link_gender_permissions.sql 2026_11_29_student_claims.sql"
 REVIEWER=appreview@demo.invalid
 # The six personas that sign in: persona.<name>@demo.invalid, emulator account id (and firebase_uid) patrol-persona-<name>.
 PERSONAS="member coord gentsadmin ladiesadmin superadmin finance"
@@ -75,6 +76,10 @@ build_source() {
   # The copied triggers run as the PHP user, which needs rights on the new database.
   echo "grant all privileges on \`$SOURCE_DB\`.* to 'tsr_user'@'%';" | maria
   maria_dump --no-data tsr_synth_s2 | maria "$SOURCE_DB"
+  # These migrations are newer than the synthetic copy. tools/data-load needs token_aliases in either mode; the persona
+  # fixture also needs the students:link permissions it grants and the claims table it fills.
+  local migration
+  for migration in $PERSONA_SCHEMA_MIGRATIONS; do maria "$SOURCE_DB" < "$ACCOUNT_DIR/migrations/$migration" > /dev/null; done
   # shellcheck disable=SC2086
   maria_dump --no-create-info tsr_synth_s2 $REFERENCE_TABLES | maria "$SOURCE_DB"
 }
@@ -87,8 +92,30 @@ seed_personas() {
   maria "$SOURCE_DB" < "$COHORT" > /dev/null
   {
     for name in $PERSONAS; do printf "SET @uid_%s := 'patrol-persona-%s';\n" "$name" "$name"; done
-    cat "$PERSONA_SEED"
+    # The fixture numbers its invented members from MAX(token) of the copy (about 1000). The load guard accepts a
+    # <token>@thestrongrope.com placeholder only from token 900000 up, so start the numbering there.
+    sed 's/^SET @base := (SELECT MAX(token) FROM users);$/SET @base := (SELECT GREATEST(MAX(token), 899990) FROM users);/' "$PERSONA_SEED"
   } | maria "$SOURCE_DB" > /dev/null
+}
+
+# tools/data-load does not move student_claims yet (classes/capabilities/claim-link.md), so the fixture's claim rows are
+# copied from the scratch source into the lane's table. Codes are 32 hex and ids are numbers: nothing else reaches the SQL.
+load_claims() {
+  local code extra by status expires created
+  echo "delete from classes.student_claims" | $TSR_DST_CLIENT -X -q -v ON_ERROR_STOP=1 > /dev/null
+  echo "select code, extra_token, created_by, status, unix_timestamp(expires_at), unix_timestamp(created_at) from student_claims" \
+    | maria -N -B "$SOURCE_DB" | while IFS=$'\t' read -r code extra by status expires created; do
+      echo "insert into classes.student_claims (code, extra_token, created_by, status, expires_at, created_at, updated_at)
+            values ('$code', $extra, $by, '$status', to_timestamp($expires), to_timestamp($created), to_timestamp($created))" \
+        | $TSR_DST_CLIENT -X -q -v ON_ERROR_STOP=1 > /dev/null
+    done
+}
+
+# The demo class AYD1 is an Ammar class (level 4) and the synthetic copy has no English guide for that level, so the guide
+# journey would find no guide and no Translate button. A fixed placeholder, added only when the level has none.
+load_patrol_guide() {
+  echo "insert into classes.guides (level_id, language_id, guide) values (4, 1, '<p>Patrol placeholder guide for Ammar.</p>') on conflict (level_id, language_id) do nothing" \
+    | docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr > /dev/null
 }
 
 # Emulator accounts live in memory: this creates each persona's when it is missing, with the id its row carries, and
@@ -167,6 +194,8 @@ YML
     # Emulator accounts live in memory: this creates the reviewer's when it is missing, and proves the sign-in works.
     TSR_EMULATOR_PORT="$TSR_TEST_EMULATOR_PORT" tools/dev-auth/mint-token.sh "$REVIEWER" "$VARS" > /dev/null
     if [ "$PERSONA_MODE" = 0 ]; then echo "patrol lane $TSR_STACK reset to the demo cohort"; exit 0; fi
+    load_claims
+    load_patrol_guide
     load_patrol_geo
     refresh_search_index
     ensure_persona_accounts

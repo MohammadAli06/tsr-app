@@ -90,6 +90,8 @@ class AppConstants {
   static const String reportsStudentsDownloadEndpoint =
       '/reports/students/download';
   static const String reportsStudentMatrixEndpoint = '/reports/student-matrix';
+  static const String reportsStudentMatrixDownloadEndpoint =
+      '/reports/student-matrix/download';
   static const String reportsTsrEndpoint = '/reports/tsr';
   static const String reportsTsrDownloadEndpoint = '/reports/tsr/download';
   static const String reportsPendingEndpoint = '/reports/pending';
@@ -267,6 +269,15 @@ class AppConstants {
   static const String adminExtraStudentsPrefix = '/admin/extra-students/';
   static String adminExtraStudentLinkEndpoint(int token, int memberToken) =>
       '/admin/extra-students/$token/link/$memberToken';
+
+  // A class admin shares a claim link for an extra student; the person it
+  // belongs to opens it (#1136). The first carries the link's code and a member
+  // token, the second the extra student's name: neither is written to the log.
+  static String adminExtraStudentClaimLinkEndpoint(int token) =>
+      '/admin/extra-students/$token/claim-link';
+  static const String claimsPrefix = '/claims/';
+  static String claimEndpoint(String code) => '/claims/$code';
+  static String claimAcceptEndpoint(String code) => '/claims/$code/accept';
 
   // Bulk student transfers (#420)
   static const String adminTransfersEndpoint = '/admin/transfers';

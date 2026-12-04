@@ -41,7 +41,7 @@ void main() {
     final conduction = ConductionScreenObject($);
 
     // The MIQDAD class, not the AMMAR one the other journeys use.
-    await classes.miqdadClassCard.waitUntilVisible();
+    await classes.miqdadClassCard.scrollTo();
     await classes.miqdadClassCard.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 

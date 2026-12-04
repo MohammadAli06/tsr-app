@@ -5,6 +5,8 @@
 /// stores it in `option1`).
 library;
 
+import 'dart:convert';
+
 import '../../../core/utils/api_datetime.dart';
 
 /// A quiz row in the management list.
@@ -210,6 +212,17 @@ class McqManageDetail {
     );
   }
 }
+
+/// A stable summary of everything in [detail] the edit form can change: the
+/// set's name, topic and class restriction, and each question's text, correct
+/// answer and options. The server sends no version or updated-at, so an unfinished
+/// edit remembers this to tell whether the set changed under it (#1190).
+String mcqFingerprint(McqManageDetail detail) => jsonEncode({
+  'name': detail.name,
+  'topic': detail.topic ?? '',
+  'restrictToClass': detail.restrictToClass,
+  'questions': [for (final q in detail.questions) q.toJson()],
+});
 
 /// A single student's score row.
 class McqScoreEntry {

@@ -177,6 +177,18 @@ class ReportsRepository {
     return StudentMatrix.fromJson(body);
   }
 
+  /// The student matrix as a file for the same [months] as [getStudentMatrix].
+  Future<List<int>> downloadStudentMatrix({
+    required String format,
+    required int months,
+  }) {
+    return _apiClient.get<List<int>>(
+      AppConstants.reportsStudentMatrixDownloadEndpoint,
+      queryParameters: {'format': format, 'months': months},
+      options: Options(responseType: ResponseType.bytes),
+    );
+  }
+
   /// [from] and [to] are `YYYY-MM-DD`; null asks for the last 14 days.
   Future<TsrReport> getTsr({int? gender, String? from, String? to}) async {
     final body = await _apiClient.get<dynamic>(

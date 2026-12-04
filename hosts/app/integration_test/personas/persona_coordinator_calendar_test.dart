@@ -53,7 +53,8 @@ void main() {
     await $('Save event').scrollTo();
     await $('Save event').tap();
     await $.pumpAndSettle();
-    expect(find.text('Persona calendar lesson'), findsOneWidget);
+    // The save is a request; wait for the list to show it.
+    await $('Persona calendar lesson').waitUntilVisible();
     // The scheduled send remains covered by worker tests; cancel this fixture
     // before switching accounts so a failed later assertion cannot leave it due.
     await ClassScheduledNotificationsRepository().delete(

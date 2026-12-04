@@ -12,6 +12,7 @@ import '../../features/home/services/recent_actions_store.dart';
 import '../../features/wordpress/services/bookmark_service.dart';
 import '../../features/notifications/providers/user_notifications_provider.dart';
 import '../constants/app_constants.dart';
+import 'form_draft_store.dart';
 
 /// Clears the on-device data that belongs to the signed-in member, so the next
 /// person to sign in on this device sees none of it. Each step is independent:
@@ -20,7 +21,8 @@ import '../constants/app_constants.dart';
 /// Deliberately NOT cleared, because it is not per-user:
 /// - `settings_box` (theme, notification and reminder settings: per device),
 ///   except its `recent_actions:<token>` keys (Home's Jump back in) and its
-///   `conduction_queue:<token>` keys (unsent conduction records), cleared below
+///   `conduction_queue:<token>` keys (unsent conduction records) and its
+///   `form_draft:<token>:...` keys (unfinished forms), cleared below
 /// - the syllabus and WordPress content caches in `cache_box` (public content)
 /// Cleared here, being saved copies of the member's own data: the classes and
 /// class performance copies (`classes_cache`) and the notification inbox copy
@@ -49,6 +51,7 @@ Future<List<String>> clearPerUserLocalData() async {
   await step('recent actions', () => RecentActionsStore().clearAll());
   await step('unsent conduction', () => ConductionQueueStore().clearAll());
   await step('unsent feedback', () => FeedbackQueueStore().clearAll());
+  await step('unfinished forms', () => FormDraftStore().clearAll());
   await step('permissions', PermissionsNotifier.deleteSaved);
   await step('calendar and unsent settings', CalendarRepository.clearAll);
   await step(

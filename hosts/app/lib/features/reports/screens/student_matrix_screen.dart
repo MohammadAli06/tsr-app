@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/tab_bar_inset.dart';
 import '../models/student_matrix.dart';
 import '../providers/reports_provider.dart';
@@ -27,6 +28,25 @@ class StudentMatrixScreen extends ConsumerStatefulWidget {
 
 class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
   int _months = 12;
+  bool _sharing = false;
+
+  /// Shares the report for the months on screen; the server builds the file
+  /// from the same figures, and a failure sends nothing.
+  Future<void> _share(ReportFormat format) async {
+    setState(() => _sharing = true);
+    try {
+      await ref.read(shareStudentMatrixProvider)(_months, format);
+    } catch (_) {
+      if (mounted) {
+        AppSnackBar.showError(
+          context,
+          message: 'The file could not be prepared. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +54,28 @@ class _StudentMatrixScreenState extends ConsumerState<StudentMatrixScreen> {
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
-      appBar: AppBar(title: const Text('Student matrix')),
+      appBar: AppBar(
+        title: const Text('Student matrix'),
+        actions: [
+          if (report.asData != null)
+            PopupMenuButton<ReportFormat>(
+              tooltip: 'Share',
+              icon: const Icon(Icons.ios_share),
+              enabled: !_sharing,
+              onSelected: _share,
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: ReportFormat.xlsx,
+                  child: Text('Share as Excel'),
+                ),
+                PopupMenuItem(
+                  value: ReportFormat.pdf,
+                  child: Text('Share as PDF'),
+                ),
+              ],
+            ),
+        ],
+      ),
       body: ListView(
         padding: withTabBarInset(context, const EdgeInsets.all(16)),
         children: [

@@ -177,6 +177,20 @@ final studentMatrixProvider = FutureProvider.autoDispose
       retry: (retryCount, error) => null,
     );
 
+/// As [ShareSummary], for the student matrix: the months on screen.
+typedef ShareStudentMatrix =
+    Future<void> Function(int months, ReportFormat format);
+
+final shareStudentMatrixProvider = Provider<ShareStudentMatrix>(
+  (ref) => (months, format) async {
+    final bytes = await ReportsRepository().downloadStudentMatrix(
+      format: format.name,
+      months: months,
+    );
+    await shareBytes(bytes, 'Student-matrix-$months-months.${format.name}');
+  },
+);
+
 /// What the TSR at a glance screen asks for; `YYYY-MM-DD` dates, null for the
 /// server's default (the last 14 days).
 typedef TsrQuery = ({int? gender, String? from, String? to});

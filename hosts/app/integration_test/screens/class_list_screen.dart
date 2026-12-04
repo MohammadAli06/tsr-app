@@ -41,6 +41,9 @@ class ClassListScreenObject {
   /// The code is also the more stable anchor, for the reason already recorded
   /// above: the reset migration rebuilds the class and its id moves, but
   /// `AYD1` is fixed.
+  ///
+  /// Journeys reach it with `scrollTo()`, not `waitUntilVisible()`: a Grand
+  /// Quiz banner on Home pushes the card below the tab bar.
   PatrolFinder get demoClassCard => $(demoClassCode);
   PatrolFinder get miqdadClassCard => $(miqdadClassCode);
 

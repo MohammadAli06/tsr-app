@@ -13,14 +13,20 @@ void main() {
   setUp(() => controller = StreamController<List<ConnectivityResult>>());
   tearDown(() => controller.close());
 
-  Future<void> pumpBanner(WidgetTester tester) async {
+  Future<void> pumpBanner(
+    WidgetTester tester, {
+    bool reduceMotion = false,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           connectivityStreamProvider.overrideWith((ref) => controller.stream),
         ],
-        child: const MaterialApp(
-          home: OfflineBanner(child: Scaffold(body: Text('content'))),
+        child: MediaQuery(
+          data: MediaQueryData(disableAnimations: reduceMotion),
+          child: const MaterialApp(
+            home: OfflineBanner(child: Scaffold(body: Text('content'))),
+          ),
         ),
       ),
     );
@@ -67,6 +73,21 @@ void main() {
     await tester.pump(offlineBannerDelay);
     expect(banner, findsOneWidget);
     await emit(tester, [ConnectivityResult.mobile]);
+    expect(banner, findsNothing);
+  });
+
+  // With animations off the strip appears and goes at once. A zero-length
+  // AnimatedSize finished during layout, which Flutter rejects.
+  testWidgets('with animations off the banner comes and goes cleanly', (
+    tester,
+  ) async {
+    await pumpBanner(tester, reduceMotion: true);
+    await emit(tester, none);
+    await tester.pump(offlineBannerDelay);
+    await tester.pump();
+    expect(banner, findsOneWidget);
+    await emit(tester, [ConnectivityResult.wifi]);
+    await tester.pump();
     expect(banner, findsNothing);
   });
 

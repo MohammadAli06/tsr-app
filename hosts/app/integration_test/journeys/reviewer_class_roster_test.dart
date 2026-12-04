@@ -24,7 +24,7 @@ void main() {
     // The class is found by name, and located by code rather than id
     // everywhere it matters: the reset drops and rebuilds it, so its
     // autoincrement id changes between runs while the code does not.
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
     await classes.demoClassCard.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 

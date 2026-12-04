@@ -17,6 +17,38 @@ String dialableNumber(String raw) {
   return digits.length == 10 ? '91$digits' : digits;
 }
 
+/// `ahkam` as `Ahkam`.
+String subjectLabel(String subject) =>
+    subject.isEmpty ? subject : subject[0].toUpperCase() + subject.substring(1);
+
+/// The message a coordinator sends a teacher from a This week row (#1188), in
+/// the wording of the pending C-form reminder (`PendingNudgeModel` in
+/// web/models/pendingnudge.php): English, no name, one part per line. The
+/// C-form stage lists a class whose form for this week is missing, so its count
+/// is 1; the row carries no dates.
+String thisWeekMessage(String stage, ThisWeekRow row) {
+  final List<String> pending;
+  if (stage == 'cform') {
+    pending = ['Pending C Form(s): 1'];
+  } else if (row.quiet.isNotEmpty) {
+    pending = [
+      for (final q in row.quiet)
+        '${subjectLabel(q.subject)} not taught for ${q.weeks} '
+            '${q.weeks == 1 ? 'week' : 'weeks'}',
+    ];
+  } else {
+    pending = [row.detail];
+  }
+  return [
+    'Salaamun Alaikum',
+    '',
+    'Class Number: ${row.code}',
+    ...pending,
+    '',
+    'TSR CC Team',
+  ].join('\n');
+}
+
 /// A subject a class that did meet has not taught for [weeks] weeks in a row.
 class QuietSubject {
   const QuietSubject({required this.subject, required this.weeks});

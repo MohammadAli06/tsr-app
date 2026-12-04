@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_strong_rope/core/network/api_client.dart';
+import 'package:the_strong_rope/features/claim/models/student_claim.dart';
+import 'package:the_strong_rope/features/claim/providers/student_claim_provider.dart';
+import 'package:the_strong_rope/features/claim/repositories/student_claim_repository.dart';
 import 'package:the_strong_rope/features/classes/models/class_manage.dart';
 import 'package:the_strong_rope/features/classes/providers/class_manage_provider.dart';
 import 'package:the_strong_rope/features/classes/repositories/class_manage_repository.dart';
@@ -79,6 +82,14 @@ Map<String, dynamic> _preview({
   },
   'conflicts': conflicts,
 };
+
+/// The claim link section (#1136) reads a state when Edit student opens; here
+/// there is never a claim.
+class _QuietClaims extends StudentClaimRepository {
+  @override
+  Future<ClaimState> state(int extraToken) async =>
+      const ClaimState(state: ClaimLinkState.none);
+}
 
 class _FakeApi implements ApiClient {
   final List<(String, Object?)> posts = [];
@@ -157,7 +168,10 @@ class _FakeRepository extends ClassManageRepository {
 Future<void> _open(WidgetTester tester, _FakeRepository repo) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [classManageRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        classManageRepositoryProvider.overrideWithValue(repo),
+        studentClaimRepositoryProvider.overrideWithValue(_QuietClaims()),
+      ],
       child: MaterialApp(
         home: Scaffold(
           body: Consumer(

@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/services/form_draft_store.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/unfinished_draft_card.dart';
 import '../models/models.dart';
 import '../widgets/class_loading_skeleton.dart';
 import '../../../core/widgets/app_error_view.dart';
@@ -32,6 +34,13 @@ class ConductionListScreen extends ConsumerWidget {
         child: Column(
           children: [
             _UnsentRecords(classId: classId),
+            _UnfinishedRecords(
+              classId: classId,
+              access: draftAccessFor(
+                loaded: sessionsAsync.hasValue,
+                error: sessionsAsync.error,
+              ),
+            ),
             Expanded(
               child: sessionsAsync.when(
                 data: (data) =>
@@ -58,6 +67,37 @@ class ConductionListScreen extends ConsumerWidget {
           label: const Text('Add Record'),
         ),
       ),
+    );
+  }
+}
+
+/// C-forms the teacher started and left (new or being edited), offered to
+/// continue. Shown once the class's records have loaded, so a class the member
+/// can no longer reach never offers one.
+class _UnfinishedRecords extends StatelessWidget {
+  const _UnfinishedRecords({required this.classId, required this.access});
+
+  final int classId;
+  final DraftAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = '/classes/$classId/conduction';
+    return UnfinishedDraftCards(
+      kind: FormDraftKind.cform,
+      recordPrefix: 'class:$classId:',
+      access: access,
+      describe: (draft) => draft.recordId.endsWith(':new')
+          ? 'Unfinished C-form'
+          : 'Unfinished edit of a C-form',
+      onContinue: (draft) {
+        final sessionId = draft.recordId.split(':session:').last;
+        context.push(
+          draft.recordId.endsWith(':new')
+              ? '$base/add'
+              : '$base/$sessionId/edit',
+        );
+      },
     );
   }
 }

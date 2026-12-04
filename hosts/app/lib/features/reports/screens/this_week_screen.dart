@@ -357,18 +357,6 @@ class _RowCard extends ConsumerWidget {
   final String stage;
   final ThisWeekRow row;
 
-  /// What the message says; the coordinator can edit it before sending.
-  String get _note {
-    final what = row.detail.isNotEmpty
-        ? row.detail
-        : row.quiet
-              .map(
-                (q) => '${_label(q.subject)} not taught for ${q.weeks} weeks',
-              )
-              .join('; ');
-    return 'Salaam. About class ${row.code}: $what. Could we talk?';
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final launch = ref.read(thisWeekLaunchProvider);
@@ -395,7 +383,7 @@ class _RowCard extends ConsumerWidget {
           if (row.teacher.isNotEmpty) Text(row.teacher),
           if (row.detail.isNotEmpty) Text(row.detail),
           for (final q in row.quiet)
-            Text('${_label(q.subject)}: not taught for ${q.weeks} weeks'),
+            Text('${subjectLabel(q.subject)}: not taught for ${q.weeks} weeks'),
           if (canReach && !isAlignment) ...[
             const SizedBox(height: 8),
             Wrap(
@@ -409,7 +397,7 @@ class _RowCard extends ConsumerWidget {
                   ),
                 OutlinedButton(
                   onPressed: () =>
-                      launch(Uri.https('wa.me', '/$digits', {'text': _note})),
+                      launch(Uri.https('wa.me', '/$digits', {'text': thisWeekMessage(stage, row)})),
                   child: const Text('Message'),
                 ),
               ],
@@ -438,7 +426,3 @@ class _RowCard extends ConsumerWidget {
     );
   }
 }
-
-/// `ahkam` as `Ahkam`.
-String _label(String subject) =>
-    subject.isEmpty ? subject : subject[0].toUpperCase() + subject.substring(1);

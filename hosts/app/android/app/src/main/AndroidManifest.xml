@@ -91,7 +91,7 @@
             </intent-filter>
             <!-- App links: verified https links on the three TSR hosts for class
                  joins and MCQs, plus articles on the two website hosts and
-                 parent invites on the account host. Nothing else on these hosts opens in the app.
+                 parent invites and claim links on the account host. Nothing else on these hosts opens in the app.
                  Each host serves /.well-known/assetlinks.json. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -101,6 +101,7 @@
                 <data android:pathPrefix="/join/" />
                 <data android:pathPrefix="/mcq/" />
                 <data android:pathPrefix="/link/" />
+                <data android:pathPrefix="/claim/" />
                 <data android:pathPrefix="/guide.php" />
             </intent-filter>
             <intent-filter android:autoVerify="true">

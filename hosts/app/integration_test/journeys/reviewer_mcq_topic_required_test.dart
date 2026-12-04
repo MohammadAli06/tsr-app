@@ -44,7 +44,7 @@ void main() {
     final teacher = TeacherSurfaceScreenObject($);
     final quiz = McqEditScreenObject($);
 
-    await classes.demoClassCard.waitUntilVisible();
+    await classes.demoClassCard.scrollTo();
     await classes.demoClassCard.tap();
     await $.pumpAndSettle(timeout: const Duration(seconds: 30));
 

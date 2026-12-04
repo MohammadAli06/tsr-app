@@ -6,7 +6,9 @@ import 'package:intl/intl.dart';
 
 import '../../../core/permissions/capabilities.dart';
 import '../../../core/permissions/capabilities_classes.dart';
+import '../../../core/services/form_draft_store.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/unfinished_draft_card.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../classes/providers/providers.dart';
 import '../models/mcq_manage.dart';
@@ -55,6 +57,10 @@ class McqManageListScreen extends ConsumerWidget {
             ),
           ),
           children: [
+            _McqDrafts(
+              classId: classId,
+              access: draftAccessFor(loaded: false, error: error),
+            ),
             AppSurfaceCard(
               child: AppErrorView(
                 error: error,
@@ -79,6 +85,37 @@ class McqManageListScreen extends ConsumerWidget {
   }
 }
 
+/// The class's unfinished quizzes (new or being edited), offered to continue.
+class _McqDrafts extends StatelessWidget {
+  const _McqDrafts({required this.classId, required this.access});
+
+  final int classId;
+  final DraftAccess access;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = '/classes/$classId/mcq/manage';
+    return UnfinishedDraftCards(
+      kind: FormDraftKind.mcq,
+      recordPrefix: 'class:$classId:',
+      access: access,
+      describe: (draft) {
+        final name = (draft.fields['name'] as String?)?.trim() ?? '';
+        final what = draft.recordId.endsWith(':new')
+            ? 'Unfinished new quiz'
+            : 'Unfinished quiz edit';
+        return name.isEmpty ? what : '$what: $name';
+      },
+      onContinue: (draft) {
+        final quizId = draft.recordId.split(':quiz:').last;
+        context.push(
+          draft.recordId.endsWith(':new') ? '$base/add' : '$base/$quizId/edit',
+        );
+      },
+    );
+  }
+}
+
 class _McqManageListBody extends ConsumerWidget {
   final int classId;
   final McqManageListResponse data;
@@ -96,6 +133,7 @@ class _McqManageListBody extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: withTabBarInset(context, const EdgeInsets.all(16)),
         children: [
+          _McqDrafts(classId: classId, access: DraftAccess.granted),
           _buildHeader(context),
           const SizedBox(height: 16),
           if (data.items.isEmpty)
@@ -188,10 +226,7 @@ class _McqQuizCard extends ConsumerWidget {
         .map((c) => c.gender)
         .firstOrNull;
     final capabilities = ref.watch(capabilitiesProvider);
-    final canCopy = capabilities.canCopyMcqs(
-      classId,
-      classGender: classGender,
-    );
+    final canCopy = capabilities.canCopyMcqs(classId, classGender: classGender);
     final canManage = capabilities.canManageMcqs(
       classId,
       classGender: classGender,
