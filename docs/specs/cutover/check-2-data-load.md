@@ -100,7 +100,7 @@ What the value check does not see (also in the README): values swapped between r
 is neither the earliest nor the latest, and sums that cancel. Check 3, read parity through the API, covers those.
 
 Not done yet in this check: the quiz competition's state, the place names, and the reload of the dev stack's own
-database. The three rehearsal databases still exist on the dev server and hold real data.
+database. The three rehearsal databases were dropped on 5 Dec 2026.
 
 ## It passes when
 
