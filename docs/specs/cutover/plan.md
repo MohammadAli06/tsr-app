@@ -35,7 +35,7 @@ then unavailable until they are built here; none looks like a blocker (decision 
 
 | # | Check | What it proves | State on 4 Dec 2026 |
 |---|---|---|---|
-| 1 | Close the known gaps: issue 180, the rest of tsr-account's 1.7 and 1.8 migrations, the export parity rerun, a diff of PHP's router for new routes | Parity on synthetic data is complete | Mostly done |
+| 1 | Close the known gaps: issue 180, the rest of tsr-account's 1.7 and 1.8 migrations, the export parity rerun, a diff of PHP's router for new routes | Parity on synthetic data is complete | Done on 4 Dec 2026 against tsr-account 1.8.0 (`fb99a56e`): issue 180 fixed (PR 186); PHP's router and the route catalog hold the same 230 routes; all seven migrations since the ported reference are here; export parity 41 of 41 the same |
 | 2 | Data-load rehearsal on the real data, on the dev stack: every table, counts and checksums per table, timed, rerunnable | The move works, and how long it takes | Not run. `tools/data-load` does not move `student_claims`; the proof for `token_aliases` and five newer tables is not run; `student_claims` needs a time-zone rule per column |
 | 3 | Read parity on real data: every GET replayed for a sample of members against PHP and against this API, the JSON compared, only counts of differences reported | This API gives PHP's answers on real, irregular data | Not built. The largest gain in surety |
 | 4 | Patrol on iOS, and every journey against the loaded copy | The write paths and the real app on both platforms | Android only, synthetic data only (reviewer 20 of 20, personas 39 of 39, 3 Dec 2026) |
