@@ -60,7 +60,7 @@ State PHP keeps outside the database (read from its code and `docker-compose.yml
 
 | Where | What | What happens to it |
 |---|---|---|
-| The `state` volume | The quiz competition: settings, super users, the score folder and scoreboard (JSON files) | **To build:** an import into `assessment.quiz_state` |
+| The `state` volume | The quiz competition: settings, super users, the score folder and scoreboard (JSON files) | Imported by `tools/data-load/quiz-state.sh` |
 | The `logs` and `cache` volumes | Error logs, the Firebase key cache, rate-limit files | Not needed: rebuilt or discarded |
 | Uploaded files | None: no PHP code takes an upload | Nothing to move |
 | The notifier's volume | The WhatsApp sign-in | With the WhatsApp decision of `plan.md` |
@@ -99,8 +99,15 @@ Two more runs on the real data, each into a fresh database, with the new tool:
 What the value check does not see (also in the README): values swapped between rows, wrong text, a wrong time that
 is neither the earliest nor the latest, and sums that cancel. Check 3, read parity through the API, covers those.
 
-Not done yet in this check: the quiz competition's state, the place names, and the reload of the dev stack's own
-database. The three rehearsal databases were dropped on 5 Dec 2026.
+Not done yet in this check: the place names, and the reload of the dev stack's own database. The three rehearsal
+databases were dropped on 5 Dec 2026.
+
+## The quiz competition's state, done on 5 Dec 2026
+
+`tools/data-load/quiz-state.sh` imports PHP's JSON files into `assessment.quiz_state`. Run on the real files into a
+fresh, migrated database (dropped afterwards): 6 documents imported, each of the kind this API reads; the
+replaced-winners file does not exist yet, so it has no row; a second run was refused. `quiz_superusers.json` is left
+out: no PHP code reads it. Whether this API then answers as PHP does from these documents is for check 3.
 
 ## It passes when
 
