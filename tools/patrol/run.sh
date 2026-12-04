@@ -2,6 +2,7 @@
 # Runs the Patrol journeys of hosts/app on an Android emulator against a lane stack. Called by tools/patrol-lane.sh
 # (run, run-personas), which sets the environment below; not meant to be called by hand.
 # Usage: tools/patrol/run.sh journeys|personas [journey files, relative to hosts/app]
+#   With no files it runs every journey of the mode except the optional ones (OPTIONAL below).
 #   journeys  the reviewer and guest journeys (hosts/app/integration_test/journeys), signed in as the reviewer
 #   personas  the persona journeys (hosts/app/integration_test/personas); before each one a probe asks the API for the
 #             persona's classes and the journey is skipped as failed when they are not the fixture's
@@ -98,12 +99,17 @@ DEVICE="$(adb devices | sed '1d' | grep -w device | head -1 | cut -f1)"
 [ -n "$DEVICE" ] || { echo "patrol-run: no adb device after boot" >&2; exit 1; }
 echo "running on $DEVICE"
 
+# persona_super_admin_whatsapp_link_test needs a WhatsApp sender.
+OPTIONAL="integration_test/personas/persona_super_admin_whatsapp_link_test.dart"
+
 # One patrol call per journey: several --target in one call build one bundle that runs the other journeys' bodies too and
 # takes Gradle down after the first (seen on patrol 4.9.0).
 if [ $# -gt 0 ]; then
   TARGETS="$*"
 else
   TARGETS="$(cd "$APP_DIR" && ls "integration_test/$MODE"/*_test.dart)"
+  # Optional journeys need a service a lane never has, so a run of every journey leaves them out; name one to run it.
+  for optional in $OPTIONAL; do TARGETS="$(printf '%s\n' "$TARGETS" | grep -v -x "$optional")"; done
 fi
 
 # Which persona a journey file signs in as, and the demo classes the API must answer for it. `total` is the number of
