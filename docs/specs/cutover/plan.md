@@ -21,7 +21,9 @@ The data has one home at a time. Once it moves, everything that still reads Mari
 - **Files on the account host that released app builds call**: `quiz_info`, the claim link's page and the app-link
   files.
 
-So decision 1 below comes first: it sets whether the six web-only features are on the critical path.
+**Decided (owner, 4 Dec 2026): both PHP front ends are frozen at the cut-over**, the mobile API and the web app,
+because the database itself changes. From that moment admins work in the app. The six web-only features are then
+unavailable until they are built here; whether any of them must exist before the cut-over is open (decision 1 below).
 
 ## Checks before the cut-over, cheapest first
 
@@ -42,7 +44,7 @@ this repository, a log or a report: only counts and table names.
 
 ## The day
 
-1. PHP goes read-only (the API and the web app). A final MariaDB snapshot is kept.
+1. PHP is frozen: the API and the web app stop taking writes. A final MariaDB snapshot is kept.
 2. The final load into PostgreSQL. Counts and checksums must meet the rules the rehearsal set.
 3. A smoke test with the reviewer account, then the route is switched.
 4. Rollback: before this API accepts its first write, switch back. After that, fix forward; PHP stays read-only for
@@ -57,7 +59,9 @@ this repository, a log or a report: only counts and table names.
 
 ## Decisions for the owner
 
-1. The PHP web app: wait until Flutter Web covers it, or freeze it at the cut-over (admins then work in the app)?
+1. Settled: the PHP web app is frozen at the cut-over, with the PHP API. Still open: must any of the six web-only
+   features exist in the app before the cut-over, and is the frozen web app switched off or left readable on the
+   old data?
 2. How released store builds reach this API: the same host with a proxy per path (rollback is one setting), or a
    new build with a new address?
 3. WhatsApp: build the runner here, or point the Node notifier at PostgreSQL for a while?
