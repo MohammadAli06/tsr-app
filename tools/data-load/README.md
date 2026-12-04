@@ -100,8 +100,19 @@ without the same map in `92-values.sql` (that column then reads as skipped or di
 ## Timing
 The report has an elapsed-seconds section: the export, each domain, the value check and the total (`--retry` and `--check-values` say `not run` for the export).
 
+## The quiz competition's state (`quiz-state.sh`)
+PHP keeps it in JSON files in its `state` volume, so it is imported apart from the tables, after `load.sh`:
+```
+TSR_DST_CLIENT="psql ..." PGPASSWORD=... tools/data-load/quiz-state.sh <PHP's state folder> [--report-dir DIR]
+```
+One row per file in `assessment.quiz_state`, the document unchanged, `updated_at` the file's last-modified time: `quiz_settings.json` and, in
+`score/`, the participants, day, timestamps, scoreboard, winners and replaced-winners files. An absent file gives no row. It refuses a table that
+holds rows, a file that is not JSON or is the wrong kind of document, and any `*.json` it does not know; then nothing is imported.
+`quiz_superusers.json` is left out (no PHP code reads it). The report holds file names, sizes and entry counts, never content.
+Proof on invented files: `test/prove-quiz-state.sh` (it empties `assessment.quiz_state` on its throwaway target).
+
 ## Known gaps
-- Not loaded, with no source table: `assessment.quiz_state` (PHP keeps the quiz competition's state in JSON files, not in MariaDB; it needs its own import).
+- `assessment.quiz_state` has no source table (PHP keeps the quiz competition's state in JSON files): `quiz-state.sh` imports it, see below. `load.sh` does not.
 - Not loaded: the 10 leave-behind tables, `class_access`, `calendar_table`, `geo_*` (GeoNames load), the 8 unread `users` columns, `account_deletion_requests.active_token`
   (a generated column in PHP; the partial unique index replaces it), `teacher_training*`, `surveys` (not in any dump; unverified in production).
 - PHP triggers and `ON UPDATE CURRENT_TIMESTAMP` are not ported (the load copies the stored values).
