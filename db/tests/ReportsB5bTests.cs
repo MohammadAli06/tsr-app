@@ -246,6 +246,23 @@ public sealed partial class ReportsB5bTests
     }
 
     [Test]
+    public async Task Pending_lists_a_class_with_no_teacher_under_teacher_number_zero_with_a_blank_name_as_PHP()
+    {
+        // As PHP, the forms count joins the teacher, so a class with no teacher is listed only for a pending MCQ: an unpublished copy.
+        await TestDatabase.ExecuteAsync(
+            "truncate assessment.spot_quizzes, assessment.standard_mcqs restart identity cascade; "
+            + "update classes.classes set teacher = null where id = 9701; "
+            + "insert into assessment.standard_mcqs (code, language_id, level_id, topic, subject, lesson, name) values ('RT-N1', 1, 3, 't', 's', 'l', 'n'); "
+            + "insert into assessment.spot_quizzes (code, mcq_code, class_id, published_at) values ('RTQN', 'RT-N1', 9701, null)");
+
+        var answer = await kit.SendAsync(Admin, HttpMethod.Get, "/reports/pending?from=11-2025&to=11-2025");
+
+        Assert.That(answer.Status, Is.EqualTo(HttpStatusCode.OK), answer.Body);
+        var teacher = answer.Json!["teachers"]!.AsArray().Single(t => t!["classes"]!.AsArray().Any(c => c!["classId"]!.GetValue<int>() == 9701))!;
+        Assert.That((teacher["teacherToken"]!.GetValue<int>(), teacher["teacher"]!.GetValue<string>()), Is.EqualTo((0, string.Empty)));
+    }
+
+    [Test]
     public async Task Pending_counts_the_standard_mcqs_of_language_one_for_a_class_with_no_language_and_never_a_deleted_one_or_a_deactivated_copy()
     {
         await TestDatabase.ExecuteAsync(

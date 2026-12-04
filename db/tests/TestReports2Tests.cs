@@ -196,6 +196,17 @@ public sealed partial class TestReports2Tests
         Assert.That(anonymous.Status, Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
+    // ---- A class with no teacher (issue 180) ----
+
+    [TestCase("/reports/mcq-summary?" + Range)]
+    [TestCase("/reports/mcq-adherence")]
+    public async Task The_mcq_reports_still_list_a_class_that_has_no_teacher_as_PHP(string route)
+    {
+        await TestDatabase.ExecuteAsync("update classes.classes set teacher = null where id = 98101");
+
+        Assert.That(await CodesAsync(Super, route), Does.Contain("T2-G-1"));
+    }
+
     // ---- MCQ adherence ----
 
     [TestCase("/reports/mcq-adherence")]

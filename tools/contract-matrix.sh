@@ -98,7 +98,7 @@ if [ "$PREPARE_ONLY" = 1 ]; then
 fi
 
 # After a full run (not --prepare) the lane's classes, memberships, sessions and quizzes are deleted again: they belong to no other lane, and an administrator's report in another lane would otherwise list
-# them (a class with no teacher, MX-L-1, makes the MCQ and pending reports answer 500 today). The members and their accounts stay.
+# them. The members and their accounts stay.
 STATUS=0
 hurl --test --variable "base_url=$BASE" --variables-file "$VARS" "$@" "${FILES[@]}" || STATUS=$?
 if [ "$SIDE" = "test" ]; then
