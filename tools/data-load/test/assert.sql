@@ -71,3 +71,12 @@ select pg_temp.expect('migration seed rows are kept (merge): permissions',
 select pg_temp.expect('nothing was rejected in the proof data', (select coalesce(sum(rejected_rows), 0) = 0 from staging.report));
 select pg_temp.expect('the cut was counted', (select row_count = 1 from staging.report_detail where target_table = 'membership.member_profiles' and kind = 'truncated_to_2000'));
 select pg_temp.expect('zero dates were counted', (select sum(row_count) >= 2 from staging.report_detail where kind = 'zero_date_set_null'));
+
+-- student_claims: all three time columns are read as UTC (PHP's clock is UTC; the database default is UTC), the enum becomes its text, NULL stays NULL
+select pg_temp.expect('student_claims: four rows, one per status',
+    (select count(*) = 4 and count(distinct status) = 4 from classes.student_claims where id between 960001 and 960004));
+select pg_temp.expect('student_claims: the three time columns are exact UTC instants',
+    (select expires_at = timestamptz '2026-12-21 11:30:15+00' and created_at = timestamptz '2026-12-14 11:30:15+00'
+        and updated_at = timestamptz '2026-12-15 08:00:00+00' and claimed_by_token = 960002 and status = 'used' from classes.student_claims where id = 960002));
+select pg_temp.expect('student_claims: an unclaimed row keeps a NULL claimed_by_token, the code is whole',
+    (select claimed_by_token is null and char_length(code) = 32 from classes.student_claims where id = 960001));

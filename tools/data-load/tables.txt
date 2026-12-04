@@ -44,6 +44,7 @@ class_students classes.class_students load
 class_tags classes.class_tags load
 class_audit_log classes.class_audit_log load
 guides classes.guides load
+student_claims classes.student_claims load
 student_transfers classes.student_transfers load
 syllabus classes.syllabus load
 quiz_campaigns assessment.quiz_campaigns load

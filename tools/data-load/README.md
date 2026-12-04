@@ -21,6 +21,7 @@ export TSR_SRC_CLIENT="mariadb -h SOURCE_HOST -u SOURCE_USER SOURCE_DB"
 export TSR_DST_CLIENT="psql -h TARGET_HOST -U TARGET_USER -d TARGET_DB"
 tools/data-load/load.sh [--truncate [--yes-truncate DBNAME]] [--keep-staging] [--source-tz ZONE] [--report-dir DIR]
 tools/data-load/load.sh --retry 30-membership      # after a failed domain, see below
+tools/data-load/load.sh --check-values [--source-tz ZONE]   # only the value check, on a target loaded earlier
 ```
 Through containers, pass the variable NAME so the value stays out of the process list:
 `TSR_SRC_CLIENT="docker exec -i -e MYSQL_PWD <mariadb container> mariadb -u... <db>"`, and the same with `-e PGPASSWORD` for psql.
@@ -34,7 +35,7 @@ Through containers, pass the variable NAME so the value stays out of the process
   real run**: design decision 2 needs the owner's answer for the PHP server. `timestamp` columns are always exported in UTC.
 - Staging (`staging` schema, all-text copies) is dropped at the end unless `--keep-staging`. Staging holds real data while it
   exists: drop it yourself if the run is interrupted (the next run refuses to start while it exists).
-- Exit status 0: no domain failed and every target table was loaded. Rejected rows and orphans do not change the exit status, but a rejected row
+- Exit status 0: no domain failed, every target table was loaded and the value check found no difference. Rejected rows and orphans do not change the exit status, but a rejected row
   makes the RESULT line say `LOAD INCOMPLETE` (read it, not only the exit status). 1: refused, or a domain failed (that domain is rolled
   back whole; the others are loaded) or a table was not loaded.
 - **A domain failed:** the report ends `RESULT: LOAD INCOMPLETE: domains failed (rolled back): 30-membership; target tables not loaded (...)`, naming every
@@ -74,7 +75,30 @@ the logical references are counted (`sql/90-orphans.sql`) and the report is prin
 - The first lines give the source zone (`--source-tz`), and say when it was the default; the same two lines head the saved file. A wrong zone shifts
   every `datetime` column without any other sign.
 - The `RESULT` line (stdout and file, identical) says whether every row was loaded: `LOAD INCOMPLETE` names the failed domains, the target tables not
-  loaded and the rejected row count. Below it: whether staging was kept, and how to retry or drop it.
+  loaded and the rejected row count; a value difference is named there too. Below it: whether staging was kept, and how to retry or drop it.
+
+**Time zones of `classes.student_claims`** (three time columns, not four; all UTC, so `--source-tz UTC` is right for them). `expires_at` is PHP's own clock: `web/models/studentclaims.php:48`
+(`date('Y-m-d H:i:s', time() + ...)`; the comparisons at :187 and :234 and `studentlink.php:282` use `date()` too) and PHP runs with `date.timezone = UTC` (`webapp-php.ini:23`,
+`.docker/webapp-php-prod.ini:31`). The +5:30 shift is `get_current_time()` (`web/functions.php:697`), which this code never calls. `created_at` and `updated_at` are the database's clock:
+PHP never writes them (the insert at `studentclaims.php:58` omits them, and the updates at `studentclaims.php:55` and `:184` and `studentlink.php:279` and `:290` set no `updated_at`), so the column default and `ON UPDATE` fill them, and the PDO connection sets no
+session `time_zone` (`web/functions.php:559`): the server's zone, UTC in production (owner, 5 Dec 2026). A non-UTC `--source-tz` would misread `expires_at`.
+
+## The value check
+After the domains load (and not while one is failed), every pair in `tables.txt` is compared, SOURCE against TARGET: the source is queried directly (MariaDB), not the staging copy.
+Queries are generated from `information_schema` on both sides (`sql/92-values.sql`); per table: the row count, the non-null count of every column, the sum of each whole-number column, the
+count of true of each boolean, and the min and max of each date and time column (a `timestamptz` read in the source zone: `datetime` in `--source-tz`, `timestamp` in UTC). The load's own
+changes are applied on the source side, so they are not differences: a zero date and invalid JSON count as NULL, `access.user_roles` leaves out `roleid = 0`, the `users` split is three
+pairs, the two cuts change no count. Skipped, with the reason in the report: merge tables, target-only and generated columns (`platform.outbound_messages.claimed_at`), and the source columns no
+pair loads (the 8 unread `users` columns, `account_deletion_requests.active_token`). The report section lists per table the columns compared and skipped, the `DIFF <table> <column> <metric>`
+lines (names only, never a value; skipped columns are grouped by their reason) and a coverage line (column comparisons, how many got only a non-null count and how many also a sum, true count or min/max, columns skipped, checks made). A value the check cannot convert (a date PostgreSQL cannot read) is a difference marked `unreadable`: the error is caught, so no value reaches any output. A difference puts `value differences` in the RESULT line and makes the exit status 1.
+`--check-values` runs only this, on an already loaded target: no export, no truncate, no load; give it the `--source-tz` the load used; it makes its own `staging` schema and drops it (it refuses if one exists), and
+writes `check-values-<time>.txt`. It refuses every other flag, and drops its `staging` also when it fails. Tested by `test/prove-values.sh` (a clean load shows no difference; a changed integer, date and NULL each name their table and column).
+Blind spots: values swapped between rows, text content beyond whether it is NULL (a cut is not seen), a date wrong but not the earliest or latest, sums that cancel, floats and decimals (non-null count
+only), JSON validity decided by two engines, merge tables, rows rejected for a reason the report already lists (they show here as a row-count difference), and a `p_map` added to a domain file
+without the same map in `92-values.sql` (that column then reads as skipped or differs).
+
+## Timing
+The report has an elapsed-seconds section: the export, each domain, the value check and the total (`--retry` and `--check-values` say `not run` for the export).
 
 ## Known gaps
 - Not loaded, with no source table: `assessment.quiz_state` (PHP keeps the quiz competition's state in JSON files, not in MariaDB; it needs its own import).
@@ -95,3 +119,4 @@ the logical references are counted (`sql/90-orphans.sql`) and the report is prin
 `tools/parity-php/s2-source.sh` builds the scratch source `tsr_synth_s2` in the parity stack; `test/prove-synthetic.sh` loads it into the throwaway target in `TSR_DST_CLIENT`
 (migrated, synthetic only) and runs the checks: counts, `test/assert.sql` (values per type class), `test/reject.sql` (the reject path, rolled back), orphan counts against
 the source, the refusal, `--truncate`, `--source-tz` (`test/assert-tz.sql`).
+`test/prove-values.sh` (same target rule) loads clean, shows the value check finds nothing, then changes one integer, one date and one NULL in the target and expects exactly that table and column named each time.
