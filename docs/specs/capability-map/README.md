@@ -37,8 +37,8 @@ contract and database tests with fakes at outside services, never a real send.
 | Conduction | record and correct a session, attendance, recitation | teachers, class MCQ admins | yes | yes (queues offline) | | built | |
 | MCQs | write, publish, copy, print, paper answers, take, scores | teachers, students | yes | yes | | built | A printed sheet is a file in the app |
 | Standard MCQ bank | refresh from the spreadsheet | super admin | yes | yes | | built | Real Google Sheets never called |
-| Reports | weekly, monthly, conduction, sessions, subjects, students, MCQ, teachers, leaderboard, This week, pending, Student Matrix (new API: `domains/classes/capabilities/student-matrix.md`) | report readers | yes (16) | yes (14) | | built | **Dashboard** (17 data calls, "Person 360"), **subject summary**, **all-TSR summary**: web only, no route |
-| Quiz competition (Grand, Mega) | status and schedule, admin, scores, winners, publish | members; quiz admins | yes | yes | | admin routes built | **`quiz_info`**: built as `GET /quiz/info` (27 Nov 2026); released builds still call the account site. **Settings editing** and the **winners reveal screen**: web only |
+| Reports | weekly, monthly, conduction, sessions, subjects, students, MCQ, teachers, leaderboard, This week, pending, Student Matrix (new API: `domains/classes/capabilities/student-matrix.md`) | report readers | yes (16) | yes (14) | | built | **Dashboard** (17 data calls, "Person 360"): web only, left out on purpose (owner, 4 Dec 2026). **All-TSR summary**: covered by `GET /reports/tsr`, except that the web page's own permission, `summary-report:read`, opens no route. **Subject summary**: covered by `GET /reports/summary` (compared field by field, 4 Dec 2026; differences in `php-web.md`) |
+| Quiz competition (Grand, Mega) | status and schedule, admin, scores, winners, publish | members; quiz admins | yes | yes | | admin routes built | **`quiz_info`**: built as `GET /quiz/info` (27 Nov 2026); released builds still call the account site. Settings are edited in the sheet and refreshed, on the web and in the app; the app has its own winners reveal screen (checked 4 Dec 2026) |
 | Notifications | send a push, inbox, devices, scheduled class notifications, calendar | admins, teachers, members | part (send, browser push) | yes | | built | FCM never called for real. Web push in Flutter is not set up |
 | WhatsApp | link the account, reminders, run now, history | super admin | yes | yes | | admin routes built | **The runner that sends** is not built; the Node notifier uses the old database |
 | Guides and syllabus | read and edit guides, syllabus topics and PDFs | teachers, admins | yes (guides) | yes | | built | Syllabus PDFs come from Google Drive: a browser may not fetch them |
@@ -75,7 +75,8 @@ contract and database tests with fakes at outside services, never a real send.
 
 **2. The PHP web app** (Flutter Web takes over)
 - The app starts in a browser (done, 26 Nov 2026). Still open: the files, push and link items of `flutter-app.md`, and members' data moved, because the hosted copy calls this API.
-- The few web-only capabilities get a route and a screen: the dashboard, subject summary, all-TSR summary, quiz settings, winners reveal, the parent-links list. Most of the web app already has both.
+- Five small web-only differences are left (every "unsure" row checked against tsr-account 1.8.0 on 4 Dec 2026): the cross-member parent-links list; the `summary-report:read` grant; the quiz participation statistics by city; the two how-to video links; and the legacy "extra students" clean-up (2 of 386 classes on the dev copy still hold the old text). The subject summary is covered by the class summary.
+- The notifier's missing-conduction reminder fetches a PHP page (`api_conduction_report.php`) over HTTP, so it stops with PHP whichever database the notifier reads. The dashboard is left out on purpose; quiz settings and the winners reveal are already in the app.
 - A wide-screen layout: the app is built for a phone in portrait.
 
 **3. The public website**
@@ -84,7 +85,7 @@ contract and database tests with fakes at outside services, never a real send.
 
 ## Findings worth a decision
 
-1. **The web app is mostly a second front end, not a second product.** Of its 86 capabilities, 66 have a route in the mobile API; 20 do not clearly (8 "no", 9 "unsure", 3 "partly"), and most of those are small (sign out, page-view counting, the API reference). The real features without a route are about six, listed under switch-off 2. Replacing the web app is mainly a Flutter Web job, not an API job.
+1. **The web app is mostly a second front end, not a second product.** Of its 86 capabilities, 70 have a route in the mobile API; 16 do not (13 "no", 3 "partly", no row left "unsure"; counts adjusted on 4 Dec 2026 for the rows checked that day), and most of those are small (sign out, page-view counting, the API reference). The real differences without a route are five small ones, listed under switch-off 2. Replacing the web app is mainly a Flutter Web job, not an API job.
 2. **Flutter Web is the largest unknown now.** Since 26 Nov 2026 the app builds, starts and signs a member in on the web; nothing past profile completion has been checked in a browser, and the inventory lists what cannot work as written.
 3. **`quiz_info` was outside the route catalog** and the app depends on it. Built as `GET /quiz/info` on 27 Nov 2026; the app in `hosts/app` reads it from the API. PHP files outside the mobile router have not been audited one by one.
 4. **12 PHP pages look dead.**
@@ -96,4 +97,4 @@ contract and database tests with fakes at outside services, never a real send.
 - "Has a route" was matched by route name against `docs/specs/initial-build/operations.csv`, not by comparing behaviour.
 - PHP pages were read in excerpt; a page may do more than its row says. Models, most JavaScript and all data folders were not read.
 - The Flutter app's screens were read by search; its web and desktop assessment is from the plugin list; the web build of 26 Nov 2026 checked start-up and sign-in only.
-- Counts of "web only" capabilities are the inventory's "unsure" and "no" rows, checked by hand for `quiz_info` only.
+- Counts of "web only" capabilities are the inventory's "unsure" and "no" rows, checked by hand for `quiz_info` and, on 4 Dec 2026, for every row that was "unsure"; that check found three of the six "web only" features already in the app. The "yes" rows were not rechecked.
