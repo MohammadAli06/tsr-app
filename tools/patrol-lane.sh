@@ -118,6 +118,15 @@ load_patrol_guide() {
     | docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr > /dev/null
 }
 
+# The fixture has one ladies class (AYP1). With one class the app opens its dashboard directly, and the ladies-admin journey
+# waits for the grouped list ("Managing"), which needs two. A copy of AYP1 as AYX3 (the runner's probe pins the AYD and AYP codes each persona sees), with no join link and no students.
+load_patrol_ladies_class() {
+  echo "insert into classes.classes (code, name, language_id, class_level_id, started_on, teacher, gender, format, city, country, status, created_by)
+        select 'AYX3', 'AMMAR LADIES DISPOSABLE', language_id, class_level_id, started_on, teacher, gender, format, city, country, status, created_by
+        from classes.classes where code = 'AYP1' and not exists (select 1 from classes.classes where code = 'AYX3')" \
+    | docker exec -i "$TSR_TEST_PROJECT-db-1" psql -X -q -v ON_ERROR_STOP=1 -U tsr -d tsr > /dev/null
+}
+
 # Emulator accounts live in memory: this creates each persona's when it is missing, with the id its row carries, and
 # proves the sign-in answers that id (an account left with another id would sign in as nobody).
 ensure_persona_accounts() {
@@ -196,6 +205,7 @@ YML
     if [ "$PERSONA_MODE" = 0 ]; then echo "patrol lane $TSR_STACK reset to the demo cohort"; exit 0; fi
     load_claims
     load_patrol_guide
+    load_patrol_ladies_class
     load_patrol_geo
     refresh_search_index
     ensure_persona_accounts
