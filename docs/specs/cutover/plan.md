@@ -14,17 +14,17 @@ instead of the PHP API. The public website and the wide-screen web app are separ
 
 The data has one home at a time. Once it moves, everything that still reads MariaDB is out of date:
 
-- **The PHP web app** (110 pages). Checked against tsr-account 1.8.0 on 4 Dec 2026, only three small things are
-  web only: the cross-member parent-links list (the app manages links per child), the `summary-report:read` grant
-  (the app's TSR report asks for `reports:read`), and the subject summary, which is probably covered by the class
-  summary but was not compared field by field. The dashboard is left out on purpose. Nothing past sign-in has been
+- **The PHP web app** (110 pages). Checked against tsr-account 1.8.0 on 4 Dec 2026, only two small things are
+  web only: the cross-member parent-links list (the app manages links per child) and the `summary-report:read`
+  grant (the app's TSR report asks for `reports:read`). The subject summary is covered by the app's class summary
+  (compared field by field). The dashboard is left out on purpose. Nothing past sign-in has been
   checked in a browser.
 - **The WhatsApp notifier** (Node) and the cron jobs. The runner that sends WhatsApp messages is not built here.
 - **Files on the account host that released app builds call**: `quiz_info`, the claim link's page and the app-link
   files.
 
 **Decided (owner, 4 Dec 2026): both PHP front ends are frozen at the cut-over**, the mobile API and the web app,
-because the database itself changes. From that moment admins work in the app. The three differences above are
+because the database itself changes. From that moment admins work in the app. The two differences above are
 then unavailable until they are built here; none looks like a blocker (decision 1 below).
 
 ## Checks before the cut-over, cheapest first
@@ -61,7 +61,7 @@ this repository, a log or a report: only counts and table names.
 
 ## Decisions for the owner
 
-1. Settled: the PHP web app is frozen at the cut-over, with the PHP API. Still open: must any of the three
+1. Settled: the PHP web app is frozen at the cut-over, with the PHP API. Still open: must either of the two
    web-only differences be closed before the cut-over, and is the frozen web app switched off or left readable on
    the old data?
 2. How released store builds reach this API: the same host with a proxy per path (rollback is one setting), or a

@@ -37,7 +37,7 @@ contract and database tests with fakes at outside services, never a real send.
 | Conduction | record and correct a session, attendance, recitation | teachers, class MCQ admins | yes | yes (queues offline) | | built | |
 | MCQs | write, publish, copy, print, paper answers, take, scores | teachers, students | yes | yes | | built | A printed sheet is a file in the app |
 | Standard MCQ bank | refresh from the spreadsheet | super admin | yes | yes | | built | Real Google Sheets never called |
-| Reports | weekly, monthly, conduction, sessions, subjects, students, MCQ, teachers, leaderboard, This week, pending, Student Matrix (new API: `domains/classes/capabilities/student-matrix.md`) | report readers | yes (16) | yes (14) | | built | **Dashboard** (17 data calls, "Person 360"): web only, left out on purpose (owner, 4 Dec 2026). **All-TSR summary**: covered by `GET /reports/tsr`, except that the web page's own permission, `summary-report:read`, opens no route. **Subject summary**: probably covered by `GET /reports/summary`; not compared field by field |
+| Reports | weekly, monthly, conduction, sessions, subjects, students, MCQ, teachers, leaderboard, This week, pending, Student Matrix (new API: `domains/classes/capabilities/student-matrix.md`) | report readers | yes (16) | yes (14) | | built | **Dashboard** (17 data calls, "Person 360"): web only, left out on purpose (owner, 4 Dec 2026). **All-TSR summary**: covered by `GET /reports/tsr`, except that the web page's own permission, `summary-report:read`, opens no route. **Subject summary**: covered by `GET /reports/summary` (compared field by field, 4 Dec 2026; differences in `php-web.md`) |
 | Quiz competition (Grand, Mega) | status and schedule, admin, scores, winners, publish | members; quiz admins | yes | yes | | admin routes built | **`quiz_info`**: built as `GET /quiz/info` (27 Nov 2026); released builds still call the account site. Settings are edited in the sheet and refreshed, on the web and in the app; the app has its own winners reveal screen (checked 4 Dec 2026) |
 | Notifications | send a push, inbox, devices, scheduled class notifications, calendar | admins, teachers, members | part (send, browser push) | yes | | built | FCM never called for real. Web push in Flutter is not set up |
 | WhatsApp | link the account, reminders, run now, history | super admin | yes | yes | | admin routes built | **The runner that sends** is not built; the Node notifier uses the old database |
@@ -75,7 +75,7 @@ contract and database tests with fakes at outside services, never a real send.
 
 **2. The PHP web app** (Flutter Web takes over)
 - The app starts in a browser (done, 26 Nov 2026). Still open: the files, push and link items of `flutter-app.md`, and members' data moved, because the hosted copy calls this API.
-- Three small web-only differences are left (checked against tsr-account 1.8.0 on 4 Dec 2026): the cross-member parent-links list, the `summary-report:read` grant, and a field-by-field check of the subject summary. The dashboard is left out on purpose; quiz settings and the winners reveal are already in the app.
+- Two small web-only differences are left (checked against tsr-account 1.8.0 on 4 Dec 2026): the cross-member parent-links list and the `summary-report:read` grant. The subject summary is covered by the class summary. The dashboard is left out on purpose; quiz settings and the winners reveal are already in the app.
 - A wide-screen layout: the app is built for a phone in portrait.
 
 **3. The public website**
@@ -84,7 +84,7 @@ contract and database tests with fakes at outside services, never a real send.
 
 ## Findings worth a decision
 
-1. **The web app is mostly a second front end, not a second product.** Of its 86 capabilities, 68 have a route in the mobile API; 18 do not clearly (9 "no", 6 "unsure", 3 "partly"; counts adjusted on 4 Dec 2026 for the five rows checked that day), and most of those are small (sign out, page-view counting, the API reference). The real differences without a route are three small ones, listed under switch-off 2. Replacing the web app is mainly a Flutter Web job, not an API job.
+1. **The web app is mostly a second front end, not a second product.** Of its 86 capabilities, 69 have a route in the mobile API; 17 do not clearly (9 "no", 5 "unsure", 3 "partly"; counts adjusted on 4 Dec 2026 for the five rows checked that day), and most of those are small (sign out, page-view counting, the API reference). The real differences without a route are two small ones, listed under switch-off 2. Replacing the web app is mainly a Flutter Web job, not an API job.
 2. **Flutter Web is the largest unknown now.** Since 26 Nov 2026 the app builds, starts and signs a member in on the web; nothing past profile completion has been checked in a browser, and the inventory lists what cannot work as written.
 3. **`quiz_info` was outside the route catalog** and the app depends on it. Built as `GET /quiz/info` on 27 Nov 2026; the app in `hosts/app` reads it from the API. PHP files outside the mobile router have not been audited one by one.
 4. **12 PHP pages look dead.**
