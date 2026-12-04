@@ -75,7 +75,8 @@ contract and database tests with fakes at outside services, never a real send.
 
 **2. The PHP web app** (Flutter Web takes over)
 - The app starts in a browser (done, 26 Nov 2026). Still open: the files, push and link items of `flutter-app.md`, and members' data moved, because the hosted copy calls this API.
-- Two small web-only differences are left (checked against tsr-account 1.8.0 on 4 Dec 2026): the cross-member parent-links list and the `summary-report:read` grant. The subject summary is covered by the class summary. The dashboard is left out on purpose; quiz settings and the winners reveal are already in the app.
+- Five small web-only differences are left (every "unsure" row checked against tsr-account 1.8.0 on 4 Dec 2026): the cross-member parent-links list; the `summary-report:read` grant; the quiz participation statistics by city; the two how-to video links; and the legacy "extra students" clean-up (2 of 386 classes on the dev copy still hold the old text). The subject summary is covered by the class summary.
+- The notifier's missing-conduction reminder fetches a PHP page (`api_conduction_report.php`) over HTTP, so it stops with PHP whichever database the notifier reads. The dashboard is left out on purpose; quiz settings and the winners reveal are already in the app.
 - A wide-screen layout: the app is built for a phone in portrait.
 
 **3. The public website**
@@ -84,7 +85,7 @@ contract and database tests with fakes at outside services, never a real send.
 
 ## Findings worth a decision
 
-1. **The web app is mostly a second front end, not a second product.** Of its 86 capabilities, 69 have a route in the mobile API; 17 do not clearly (9 "no", 5 "unsure", 3 "partly"; counts adjusted on 4 Dec 2026 for the five rows checked that day), and most of those are small (sign out, page-view counting, the API reference). The real differences without a route are two small ones, listed under switch-off 2. Replacing the web app is mainly a Flutter Web job, not an API job.
+1. **The web app is mostly a second front end, not a second product.** Of its 86 capabilities, 70 have a route in the mobile API; 16 do not (13 "no", 3 "partly", no row left "unsure"; counts adjusted on 4 Dec 2026 for the rows checked that day), and most of those are small (sign out, page-view counting, the API reference). The real differences without a route are five small ones, listed under switch-off 2. Replacing the web app is mainly a Flutter Web job, not an API job.
 2. **Flutter Web is the largest unknown now.** Since 26 Nov 2026 the app builds, starts and signs a member in on the web; nothing past profile completion has been checked in a browser, and the inventory lists what cannot work as written.
 3. **`quiz_info` was outside the route catalog** and the app depends on it. Built as `GET /quiz/info` on 27 Nov 2026; the app in `hosts/app` reads it from the API. PHP files outside the mobile router have not been audited one by one.
 4. **12 PHP pages look dead.**
@@ -96,4 +97,4 @@ contract and database tests with fakes at outside services, never a real send.
 - "Has a route" was matched by route name against `docs/specs/initial-build/operations.csv`, not by comparing behaviour.
 - PHP pages were read in excerpt; a page may do more than its row says. Models, most JavaScript and all data folders were not read.
 - The Flutter app's screens were read by search; its web and desktop assessment is from the plugin list; the web build of 26 Nov 2026 checked start-up and sign-in only.
-- Counts of "web only" capabilities are the inventory's "unsure" and "no" rows, checked by hand for `quiz_info` and, on 4 Dec 2026, for the five rows named under switch-off 2; that check found three of the six "web only" features already in the app.
+- Counts of "web only" capabilities are the inventory's "unsure" and "no" rows, checked by hand for `quiz_info` and, on 4 Dec 2026, for every row that was "unsure"; that check found three of the six "web only" features already in the app. The "yes" rows were not rechecked.
