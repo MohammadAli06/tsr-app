@@ -31,9 +31,6 @@ class _ReminderMessages {
   ];
 
   static String _displayName(String code, String name) {
-    if (code.isNotEmpty && name.isNotEmpty && code != name) {
-      return '$code ($name)';
-    }
     return code.isNotEmpty ? code : name;
   }
 

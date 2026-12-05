@@ -278,14 +278,14 @@ class _ClassTile extends StatelessWidget {
           ),
         ),
         title: Text(
-          classModel.name,
+          classModel.code,
           style: const TextStyle(
             fontWeight: FontWeight.w600,
             color: AppTheme.darkText,
           ),
         ),
         subtitle: Text(
-          '${classModel.code} · ${classModel.displayFormat}',
+          classModel.displayFormat,
           style: const TextStyle(color: AppTheme.mediumText),
         ),
         trailing: selected

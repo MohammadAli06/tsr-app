@@ -38,7 +38,7 @@ class MemberDetailsCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: AppTheme.spacingSM),
               child: Text(
-                'Asked for ${requested.code}: ${requested.name}',
+                'Asked for ${requested.code}',
                 style: Theme.of(
                   context,
                 ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -109,7 +109,6 @@ class _ClassLine extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(cls.code, style: const TextStyle(fontWeight: FontWeight.w600)),
-          Text(cls.name),
           if (extra != null)
             Text(
               extra!,
@@ -190,15 +189,10 @@ class _ClassChooserState extends State<ClassChooser> {
             key: ValueKey('class-${c.id}'),
             enabled: !inClasses.contains(c.id),
             selected: widget.selectedId == c.id,
-            title: Text(c.name),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(c.code),
-                if (inClasses.contains(c.id))
-                  const Text('Already in this class'),
-              ],
-            ),
+            title: Text(c.code),
+            subtitle: inClasses.contains(c.id)
+                ? const Text('Already in this class')
+                : null,
             trailing: widget.selectedId == c.id
                 ? const Icon(Icons.check_circle, semanticLabel: 'Chosen')
                 : null,
