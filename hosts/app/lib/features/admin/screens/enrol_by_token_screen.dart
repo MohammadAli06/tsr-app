@@ -237,7 +237,6 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
     final m = widget.member;
     return AlertDialog(
       title: Text('Enrol ${m.name} (${m.token}) in ${widget.cls.code}?'),
-      content: Text(widget.cls.name),
       actions: [
         TextButton(onPressed: () => _close(false), child: const Text('Cancel')),
         FilledButton(onPressed: () => _close(true), child: const Text('Enrol')),

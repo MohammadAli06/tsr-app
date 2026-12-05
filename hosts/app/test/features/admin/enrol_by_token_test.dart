@@ -60,6 +60,12 @@ ClassModel _class(int id, String code, int gender, {String status = 'A'}) =>
       status: status,
     );
 
+/// A class row in the chooser, found by its code.
+Finder inChooser(String code) => find.descendant(
+  of: find.byKey(const ValueKey('class-chooser')),
+  matching: find.text(code),
+);
+
 class _Call {
   _Call(this.path, this.data);
   final String path;
@@ -336,7 +342,7 @@ void main() {
     }
 
     Future<void> chooseAndConfirm(WidgetTester tester, String code) async {
-      await tester.tap(find.text('Name of $code'));
+      await tester.tap(inChooser(code));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Confirm'));
       await tester.tap(find.text('Confirm'));
@@ -439,9 +445,10 @@ void main() {
       await lookUp(tester, '300');
 
       expect(find.text('Choose class'), findsOneWidget);
-      expect(find.text('Name of AYD2'), findsOneWidget);
-      expect(find.text('Name of AYL1'), findsNothing);
-      expect(find.text('Name of AYD4'), findsNothing);
+      expect(inChooser('AYD2'), findsOneWidget);
+      expect(find.textContaining('Name of'), findsNothing);
+      expect(inChooser('AYL1'), findsNothing);
+      expect(inChooser('AYD4'), findsNothing);
     });
 
     testWidgets('a class the member is in is disabled and cannot be chosen', (
@@ -470,14 +477,11 @@ void main() {
       final chooser = find.byKey(const ValueKey('class-chooser'));
       final titles = tester
           .widgetList<Text>(
-            find.descendant(
-              of: chooser,
-              matching: find.textContaining('Name of'),
-            ),
+            find.descendant(of: chooser, matching: find.textContaining('AY')),
           )
           .map((t) => t.data)
           .toList();
-      expect(titles.first, 'Name of AYD2');
+      expect(titles.first, 'AYD2');
     });
 
     testWidgets('confirm asks with the name and class, then enrols once', (
@@ -548,7 +552,7 @@ void main() {
     testWidgets('a double tap on Confirm opens one dialog', (tester) async {
       await pump(tester);
       await lookUp(tester, '300');
-      await tester.tap(find.text('Name of AYD2'));
+      await tester.tap(inChooser('AYD2'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Confirm'));
 

@@ -11,6 +11,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 /// Records what `rescheduleAll` asks the platform plugin to schedule.
 class _RecordingPlugin implements FlutterLocalNotificationsPlugin {
   final scheduledIds = <int>[];
+  final scheduledTexts = <String>[];
 
   @override
   Future<List<PendingNotificationRequest>>
@@ -28,6 +29,9 @@ class _RecordingPlugin implements FlutterLocalNotificationsPlugin {
   dynamic noSuchMethod(Invocation invocation) {
     if (invocation.memberName == #zonedSchedule) {
       scheduledIds.add(invocation.positionalArguments[0] as int);
+      scheduledTexts
+        ..add(invocation.positionalArguments[1] as String)
+        ..add(invocation.positionalArguments[2] as String);
       return Future<void>.value();
     }
     return super.noSuchMethod(invocation);
@@ -38,10 +42,16 @@ class _RecordingPlugin implements FlutterLocalNotificationsPlugin {
 int _classReminderId(int classId) => 100000 + classId * 1000;
 int _conductionReminderId(int classId) => 100000 + classId * 1000 + 1;
 
-ClassModel _class(int id, {int gender = 1, String? role}) => ClassModel(
+ClassModel _class(
+  int id, {
+  int gender = 1,
+  String? role,
+  String? code,
+  String? name,
+}) => ClassModel(
   id: id,
-  code: 'C$id',
-  name: 'Class $id',
+  code: code ?? 'C$id',
+  name: name ?? 'Class $id',
   level: 1,
   gender: gender,
   status: 'A',
@@ -83,7 +93,8 @@ void main() {
       classes: classes,
       classReminderEnabled: true,
       conductionReminderEnabled: true,
-      remindsConduction: (cls) => remindsConductionFor(_capabilities(permissions), cls),
+      remindsConduction: (cls) =>
+          remindsConductionFor(_capabilities(permissions), cls),
     );
     return plugin.scheduledIds;
   }
@@ -100,6 +111,18 @@ void main() {
       expect(ids, [_classReminderId(10)]);
     },
   );
+
+  test('reminders name the class by its code, not its full name', () async {
+    await schedule(
+      _held([
+        'sessions:create:own',
+      ], scopes: const PermissionScopes(own: [10], taught: [10])),
+      [_class(10, role: 'conducting', code: 'SM2', name: 'SALMAN2')],
+    );
+    expect(plugin.scheduledTexts, isNotEmpty);
+    expect(plugin.scheduledTexts.where((t) => t.contains('SM2')), hasLength(4));
+    expect(plugin.scheduledTexts.where((t) => t.contains('SALMAN2')), isEmpty);
+  });
 
   test('no permissions yet: no conduction reminder', () async {
     final ids = await schedule(null, [_class(10, role: 'conducting')]);
@@ -130,7 +153,8 @@ void main() {
         ],
         classReminderEnabled: true,
         conductionReminderEnabled: true,
-        remindsConduction: (cls) => remindsConductionFor(_capabilities(permissions), cls),
+        remindsConduction: (cls) =>
+            remindsConductionFor(_capabilities(permissions), cls),
       );
       expect(counts.classReminders, 2);
       expect(counts.conductionReminders, 1);

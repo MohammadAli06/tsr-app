@@ -681,16 +681,6 @@ class _ConductionFormScreenState extends ConsumerState<ConductionFormScreen>
                 Text(
                   classInfo.code,
                   style: const TextStyle(
-                    color: Colors.white70,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  classInfo.name,
-                  style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
                     fontSize: 17,

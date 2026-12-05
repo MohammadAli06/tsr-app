@@ -22,8 +22,8 @@ Widget _wrap({required int level}) {
         (ref) async => ConductionFormData(
           classInfo: ConductionClass(
             id: _classId,
-            code: 'C1',
-            name: 'Class',
+            code: 'SM2',
+            name: 'SALMAN2',
             level: level,
           ),
         ),
@@ -45,6 +45,14 @@ void main() {
       expectContentCapped(tester);
     });
   }
+
+  testWidgets('the header names the class by its code only', (tester) async {
+    await tester.pumpWidget(_wrap(level: 3));
+    await tester.pumpAndSettle();
+
+    expect(find.text('SM2'), findsOneWidget);
+    expect(find.textContaining('SALMAN2'), findsNothing);
+  });
 
   testWidgets('rotating keeps what was typed and where the form is scrolled', (
     tester,
