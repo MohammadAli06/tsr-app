@@ -99,7 +99,7 @@ Two more runs on the real data, each into a fresh database, with the new tool:
 What the value check does not see (also in the README): values swapped between rows, wrong text, a wrong time that
 is neither the earliest nor the latest, and sums that cancel. Check 3, read parity through the API, covers those.
 
-Not done yet in this check: the reload of the dev stack's own database (the place names: see below). The three rehearsal
+The place names and the reload of the dev stack's own database: see below. The three rehearsal
 databases were dropped on 5 Dec 2026.
 
 ## The quiz competition's state, done on 5 Dec 2026
@@ -117,6 +117,23 @@ sides, so the load now copies them (`tables.txt`, `sql/40-platform.sql`). Run on
 migrated database (dropped afterwards): 252 countries, 902,546 postal codes and 171,176 cities loaded, 0 rejected,
 0 value differences (13 more columns compared). The whole load is now 64 targets, 1,818,273 source rows, 36 seconds.
 The three synthetic proofs pass. A loader for the yearly refresh is still to be built; the cut-over does not need it.
+
+## The dev database reloaded, done on 5 Dec 2026 (owner's word)
+
+The dev stack's own database now holds the PHP copy (last written 3 Dec 2026), loaded with the tool as it is on
+`develop`. It was built as a new database beside the old one, never with `--truncate`:
+
+1. A new database, migrated with the dev stack's migrate image built from `develop`.
+2. `load.sh --source-tz UTC`: 64 targets, 0 rejected, 0 value differences, 35 seconds. Then `quiz-state.sh`: 6 documents.
+3. Checked before the swap: the app's database role has its rights on every table; all 55 id sequences are at or past
+   their table's highest id; no table holds fewer rows than in the old database except the two expected ones
+   (`platform.outbox`, events of the old copy, and the stub `content.articles`, seeded rows nothing reads).
+4. The API and the workers were stopped, the old database renamed aside and the new one renamed into its place, then
+   `tools/dev-stack.sh up` (no seed, only the `search-feed` worker). `/health` and `/quiz/info` answer 200.
+
+The old database is kept on the same server under another name until the owner says to drop it.
+
+Not checked here: any answer of the API on the new data beyond those two routes. That is check 3.
 
 ## It passes when
 
