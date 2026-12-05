@@ -10,15 +10,28 @@ internal static class StudentRules
 
     internal sealed record Pick(string Class, string Level);
 
-    // Each part is a MariaDB decimal at four decimals; the score divides their sum by 3 at eight.
+    // The three displayed parts are columns of their own: four decimals, rounded half up. The score is ONE nested SQL
+    // expression: MariaDB truncates each inner quotient to 9 decimals and the outer "/ 3" to 18, then sends it at 8, rounded half up.
     public static Figures Of(Sums sums)
     {
         ArgumentNullException.ThrowIfNull(sums);
         var attendance = ReportFigures.Quotient(sums.Present, sums.Sessions);
         var attempted = ReportFigures.Quotient(sums.Responded, sums.Quizzes);
         var quiz = ReportFigures.Quotient(sums.Correct, sums.Questions);
-        var score = Math.Round((attendance + attempted + quiz) / 3, 8, MidpointRounding.AwayFromZero);
+        var inner = Truncated(sums.Present, sums.Sessions, 9) + Truncated(sums.Responded, sums.Quizzes, 9) + Truncated(sums.Correct, sums.Questions, 9);
+        var score = Math.Round(Math.Truncate(inner / 3 * 1_000_000_000_000_000_000m) / 1_000_000_000_000_000_000m, 8, MidpointRounding.AwayFromZero);
         return new Figures(ReportFigures.WholePercent(attendance), ReportFigures.WholePercent(attempted), ReportFigures.WholePercent(quiz), ReportFigures.WholePercent(score), score);
+    }
+
+    private static decimal Truncated(decimal number, decimal divisor, int places)
+    {
+        if (divisor == 0)
+        {
+            return 0;
+        }
+
+        var scale = (decimal)Math.Pow(10, places);
+        return Math.Truncate(number / divisor * scale) / scale;
     }
 
     /// <summary>PHP <c>round((float) $avg, 2)</c> of the recitation per session; 0 for no recitation.</summary>

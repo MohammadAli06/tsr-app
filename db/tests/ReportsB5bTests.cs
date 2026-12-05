@@ -25,6 +25,9 @@ public sealed partial class ReportsB5bTests
     private const string Ladies = "RT-L-3";
     private const string Closed = "RT-G-4";
 
+    private static readonly string[] SubjectKeys = ["arabic", "aqaed", "ahkam", "akhlaq", "other"];
+    private static readonly string[] TopicsShown = ["Conducted", "Conducted", "Conducted", "Conducted", "Dua  "];
+
     private MembershipTestKit kit = null!;
     private readonly FakePdfRenderer renderer = new();
 
@@ -104,6 +107,22 @@ public sealed partial class ReportsB5bTests
 
     [Test]
     public async Task This_week_lists_only_the_classes_in_reach_and_the_gender_asked_for() => await AssertScopeAsync("/reports/this-week");
+
+    /// <summary>MariaDB's NULLIF(topic, '') treats a spaces-only topic as empty (PAD SPACE), so PHP shows Conducted; a topic with trailing spaces is returned as written.</summary>
+    [Test]
+    public async Task A_taught_subject_with_a_spaces_only_topic_shows_Conducted_in_this_week_class()
+    {
+        await TestDatabase.ExecuteAsync(
+            "insert into classes.class_sessions (class_id, teacher, conducted_on, conducted, created_by, arabic_conducted, arabic_topic, aqaed_conducted, aqaed_topic, ahkam_conducted, ahkam_topic, akhlaq_conducted, akhlaq_topic, other_conducted, other_topic) "
+            + $"select id, teacher, current_date - 10, 1, {Admin}, '1', '   ', 'Y', '', '1', null, '1', ' ', '1', 'Dua  ' from classes.classes where id = 9701");
+
+        var answer = await kit.SendAsync(Coordinator, HttpMethod.Get, "/reports/this-week/class/9701");
+
+        var taught = answer.Json!["weeks"]!.AsArray().Select(w => w!["subjects"]!.AsObject()).Single(s => s.Count > 0);
+        Assert.That(
+            SubjectKeys.Select(k => taught[k]!.GetValue<string>()),
+            Is.EqualTo(TopicsShown));
+    }
 
     [Test]
     public async Task This_week_class_is_404_for_a_class_out_of_reach_by_the_class_own_gender_and_closed_or_missing_classes()

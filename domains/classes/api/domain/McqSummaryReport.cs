@@ -13,7 +13,7 @@ namespace Tsr.Classes.Api.Domain;
 // (deactivated or without a topic too); a topic's maximum is the number of questions of the range's quizzes of that topic (a quiz with no questions adds nothing, a quiz with no topic has no topic line but its answers count in the totals);
 // students are the enrolments not removed with a member row, answers of quizzes in the range only; a member enrolled twice in one class is one student whose figures add up (their topic lines overwrite, as PHP's); students order by correct answers, best first, ties by enrolment;
 // {class_id} is cast as PHP's (int): 0 or a word means NO narrowing, so the class routes answer with the first class of the whole report.
-// Assumptions: ties keep the enrolment order (PHP leaves the order of equal scores to the database); a topic is grouped as its column is (citext: case-insensitive, as MariaDB's collation); the whole percent is Math.Round(correct / max * 100) on a double.
+// Assumptions: ties keep the enrolment order (PHP leaves the order of equal scores to the database); a topic is grouped as MariaDB does (case-insensitive and PAD SPACE: rtrim, kept citext), shown as its first quiz's spelling; the whole percent is Math.Round(correct / max * 100) on a double.
 
 internal static class McqSummaryReport
 {
@@ -177,12 +177,12 @@ internal static class McqSummaryReport
     private static async Task<List<TopicRow>> TopicsAsync(NpgsqlDataSource db, int[] ids, DateTimeOffset from, DateTimeOffset to, CancellationToken ct) =>
         await db.ListAsync(
             $"""
-            select q.class_id::int as "ClassId", q.topic::text as "Topic", sum(q.max_marks)::int as "Max"
+            select q.class_id::int as "ClassId", (array_agg(q.topic::text order by q.quiz_id))[1] as "Topic", sum(q.max_marks)::int as "Max"
             from assessment.v_quizzes q
-            where q.class_id = any({ids}) and q.published_at >= {from} and q.published_at <= {to} and q.topic is not null and q.topic <> ''
-            group by q.class_id, q.topic
+            where q.class_id = any({ids}) and q.published_at >= {from} and q.published_at <= {to} and q.topic is not null and rtrim(q.topic::text) <> ''
+            group by q.class_id, rtrim(q.topic::text)::citext
             having sum(q.max_marks) > 0
-            order by q.class_id, q.topic
+            order by q.class_id, rtrim(q.topic::text)::citext
             """,
             r => new TopicRow(r.Int("ClassId"), r.Text("Topic"), r.Int("Max")),
             ct);
@@ -191,13 +191,13 @@ internal static class McqSummaryReport
     private static async Task<List<StudentRow>> StudentsAsync(NpgsqlDataSource db, int[] ids, DateTimeOffset from, DateTimeOffset to, CancellationToken ct) =>
         await db.ListAsync(
             $"""
-            select cs.class_id as "ClassId", cs.id as "EnrolmentId", u.token::bigint as "Token", u.name::text as "Name", r.topic::text as "Topic",
+            select cs.class_id as "ClassId", cs.id as "EnrolmentId", u.token::bigint as "Token", u.name::text as "Name", (array_agg(r.topic::text order by r.quiz_id))[1] as "Topic",
                    coalesce(sum(r.correct), 0)::int as "Correct", coalesce(sum(r.answered), 0)::int as "Total", count(r.quiz_id)::int as "Attempted"
             from classes.class_students cs
             join membership.v_members u on u.token = cs.token_no
             left join assessment.v_quiz_results r on r.class_id = cs.class_id and r.token = cs.token_no and r.published_at >= {from} and r.published_at <= {to}
             where cs.class_id = any({ids}) and cs.removed_at is null
-            group by cs.class_id, cs.id, u.token, u.name, r.topic
+            group by cs.class_id, cs.id, u.token, u.name, rtrim(r.topic::text)::citext
             order by cs.class_id, cs.id
             limit {MaxStudentRows}
             """,

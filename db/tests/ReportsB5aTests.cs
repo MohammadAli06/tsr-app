@@ -98,6 +98,23 @@ public sealed class ReportsB5aTests
         Assert.That(details.Body, Does.Contain("RT-G-1").And.Not.Contain("RT-G-2").And.Not.Contain("RT-L-3"));
     }
 
+    /// <summary>MariaDB's NULLIF(topic, '') treats a spaces-only topic as empty (PAD SPACE), so PHP shows Conducted; a topic with trailing spaces is returned as written.</summary>
+    [Test]
+    public async Task A_taught_subject_with_a_spaces_only_topic_shows_Conducted_in_subject_conduction()
+    {
+        await TestDatabase.ExecuteAsync(
+            "update classes.class_sessions set arabic_conducted = '1', arabic_topic = '   ', aqaed_conducted = 'Y', aqaed_topic = '', "
+            + "ahkam_conducted = '1', ahkam_topic = null, akhlaq_conducted = '1', akhlaq_topic = ' ', other_conducted = '1', other_topic = 'Dua  ' "
+            + $"where class_id = {Assigned}");
+
+        var subject = await kit.SendAsync(Coordinator, HttpMethod.Get, $"/reports/subject-conduction?{Month}");
+
+        var row = subject.Json!["rows"]!.AsArray().Single()!;
+        Assert.That(
+            (row["arabic"]!.GetValue<string>(), row["aqaed"]!.GetValue<string>(), row["ahkam"]!.GetValue<string>(), row["akhlaq"]!.GetValue<string>(), row["other"]!.GetValue<string>()),
+            Is.EqualTo(("Conducted", "Conducted", "Conducted", "Conducted", "Dua  ")));
+    }
+
     [Test]
     public async Task A_gender_administrator_sees_only_their_gender_whatever_they_ask_for_and_never_a_closed_class()
     {

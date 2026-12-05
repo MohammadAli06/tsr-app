@@ -93,11 +93,11 @@ internal static class ReportThisWeekClassSlice
         var rows = await db.ListAsync(
             $"""
                 select s.conducted_on as "ConductedOn", s.conducted::int as "Conducted",
-                       case when s.conducted = 1 and s.arabic_conducted in ('1', 'Y') then coalesce(nullif(s.arabic_topic, ''), 'Conducted') else '' end as "Arabic",
-                       case when s.conducted = 1 and s.aqaed_conducted in ('1', 'Y') then coalesce(nullif(s.aqaed_topic, ''), 'Conducted') else '' end as "Aqaed",
-                       case when s.conducted = 1 and s.ahkam_conducted in ('1', 'Y') then coalesce(nullif(s.ahkam_topic, ''), 'Conducted') else '' end as "Ahkam",
-                       case when s.conducted = 1 and s.akhlaq_conducted in ('1', 'Y') then coalesce(nullif(s.akhlaq_topic, ''), 'Conducted') else '' end as "Akhlaq",
-                       case when s.conducted = 1 and s.other_conducted in ('1', 'Y') then coalesce(nullif(s.other_topic, ''), 'Conducted') else '' end as "Other"
+                       case when s.conducted = 1 and s.arabic_conducted in ('1', 'Y') then coalesce(case when rtrim(s.arabic_topic::text) <> '' then s.arabic_topic::text end, 'Conducted') else '' end as "Arabic",
+                       case when s.conducted = 1 and s.aqaed_conducted in ('1', 'Y') then coalesce(case when rtrim(s.aqaed_topic::text) <> '' then s.aqaed_topic::text end, 'Conducted') else '' end as "Aqaed",
+                       case when s.conducted = 1 and s.ahkam_conducted in ('1', 'Y') then coalesce(case when rtrim(s.ahkam_topic::text) <> '' then s.ahkam_topic::text end, 'Conducted') else '' end as "Ahkam",
+                       case when s.conducted = 1 and s.akhlaq_conducted in ('1', 'Y') then coalesce(case when rtrim(s.akhlaq_topic::text) <> '' then s.akhlaq_topic::text end, 'Conducted') else '' end as "Akhlaq",
+                       case when s.conducted = 1 and s.other_conducted in ('1', 'Y') then coalesce(case when rtrim(s.other_topic::text) <> '' then s.other_topic::text end, 'Conducted') else '' end as "Other"
                 from classes.class_sessions s
                 where s.class_id = {classId} and s.conducted_on >= {from} and s.conducted_on <= {to}
                 order by s.conducted_on, s.id

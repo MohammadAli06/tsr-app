@@ -26,12 +26,23 @@ internal sealed class StudentRulesTests
     }
 
     [Test]
-    public void A_third_that_is_not_exact_rounds_each_part_to_four_decimals_first()
+    public void A_third_that_is_not_exact_keeps_eight_decimals()
     {
         var f = StudentRules.Of(new StudentRules.Sums(3, 1, 3, 3, 1, 1));
 
-        Assert.That(f.PerformanceExact, Is.EqualTo(0.3333m), "each part is 0.3333, so their mean is 0.3333");
+        Assert.That(f.PerformanceExact, Is.EqualTo(0.33333333m), "three parts of 0.333333333, summed and divided by 3");
         Assert.That(f.Attendance, Is.EqualTo(33));
+    }
+
+    [Test]
+    public void The_score_does_not_round_its_parts_to_four_decimals_first()
+    {
+        // MariaDB: (12/12 + 13/14 + 7/11) / 3 = 0.85497835 (85); rounding each part to four decimals gave 0.855 (86).
+        var f = StudentRules.Of(new StudentRules.Sums(Sessions: 12, Present: 12, Quizzes: 14, Questions: 11, Responded: 13, Correct: 7));
+
+        Assert.That((f.Attendance, f.Attempted, f.QuizPercent), Is.EqualTo((100, 93, 64)));
+        Assert.That(f.PerformanceExact, Is.EqualTo(0.85497835m));
+        Assert.That(f.Performance, Is.EqualTo(85));
     }
 
     [TestCase(0L, 5, 0.0)]

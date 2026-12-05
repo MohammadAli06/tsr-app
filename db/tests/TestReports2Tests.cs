@@ -140,6 +140,39 @@ public sealed partial class TestReports2Tests
         Assert.That(file.Disposition, Does.Contain("MCQ_summary_2019-03-01_to_2019-03-31.csv"), "the test server lets a line feed through; Kestrel refuses the header with a 500");
     }
 
+    /// <summary>MariaDB compares topics with PAD SPACE: "Tp " and "Tp" are one group in PHP's two GROUP BYs, shown as the first quiz's spelling; the maxima add up and the student's answers under both land on that one line.</summary>
+    [Test]
+    public async Task Summary_topics_that_differ_only_by_a_trailing_space_are_one_line()
+    {
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.spot_quizzes (id, code, mcq_code, language_id, level_id, name, class_id, restrict_to_class, topic, published_at, published_by, created_by) values "
+            + "(10, 'T2Q10', 'T2B', 1, 3, 'q10', 98101, 1, 'Tp ', timestamptz '2019-03-11 10:00:00+00', 921011, 921011); "
+            + "insert into assessment.spot_quiz_questions (id, spot_quiz_id, is_arabic, question, option1, option2, answer) values (10, 10, false, 'q', 'a', 'b', 1), (11, 10, false, 'q', 'a', 'b', 1); "
+            + "insert into assessment.spot_quiz_responses (spot_quiz_id, spot_quiz_question_id, token, response, correct_response, is_correct) values (10, 10, 921021, 'a', 'a', 1), (10, 11, 921021, 'b', 'a', 0)");
+
+        var reply = await kit.SendAsync(OneClass, HttpMethod.Get, $"/reports/mcq-summary/98101?{Range}");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        var student = reply.Json!["students"]!.AsArray().Single()!;
+        var topics = student["topics"]!.AsArray();
+        Assert.That(topics, Has.Count.EqualTo(1), reply.Body);
+        Assert.That((topics[0]!["topic"]!.GetValue<string>(), topics[0]!["max"]!.GetValue<int>(), topics[0]!["correct"]!.GetValue<int>()), Is.EqualTo(("Tp", 3, 2)));
+        Assert.That((reply.Json["maxMarks"]!.GetValue<int>(), student["attempted"]!.GetValue<int>(), student["correct"]!.GetValue<int>()), Is.EqualTo((3, 2, 2)));
+    }
+
+    /// <summary>PHP writes standard_mcqs.code as stored, fputcsv quoting a cell with a space; the file keeps a code that ends in a space (the load must not trim it).</summary>
+    [Test]
+    public async Task Adherence_csv_keeps_the_edge_whitespace_of_a_standard_MCQ_code()
+    {
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.standard_mcqs (code, language_id, level_id, topic, subject, lesson, name, sort_order, created_by) values ('T2Z ', 1, 3, 'Tp', 'S', 'L', 'Three Z', 9, 921001)");
+
+        var file = await kit.DownloadAsync(OneClass, $"/reports/mcq-adherence/download-all?{Range}");
+
+        Assert.That(file.Status, Is.EqualTo(HttpStatusCode.OK), file.Text);
+        Assert.That(file.Text, Does.Contain(",\"T2Z \","));
+    }
+
     [Test]
     public async Task Summary_class_routes_answer_with_an_empty_class_outside_reach_and_zero_or_a_word_means_the_first_class_inside_reach()
     {
@@ -329,6 +362,20 @@ public sealed partial class TestReports2Tests
         Assert.That(file.Status, Is.EqualTo(HttpStatusCode.OK));
         using var book = file.Workbook();
         Assert.That(book.Worksheets.First().RowsUsed().Count(r => r.Cell(2).GetString().StartsWith("T2 ", StringComparison.Ordinal)), Is.EqualTo(105 + 3), "every ranked row, no cut");
+    }
+
+    /// <summary>PHP passes total_recitation (a SUM, so a string from the driver) to its workbook writer, which writes a string as a text cell; Rank and Token are numbers.</summary>
+    [Test]
+    public async Task Leaderboard_workbook_writes_Recitation_as_text_and_Rank_and_Token_as_numbers()
+    {
+        var file = await kit.DownloadAsync(Super, $"/reports/quran-leaderboard/download?format=xlsx&{Range}");
+
+        Assert.That(file.Status, Is.EqualTo(HttpStatusCode.OK));
+        using var book = file.Workbook();
+        var row = book.Worksheets.First().RowsUsed().First(r => r.Cell(2).GetString() == "T2 Student 3");
+        Assert.That(
+            (row.Cell(1).DataType, row.Cell(3).DataType, row.Cell(5).DataType, row.Cell(5).GetString()),
+            Is.EqualTo((ClosedXML.Excel.XLDataType.Number, ClosedXML.Excel.XLDataType.Number, ClosedXML.Excel.XLDataType.Text, "900")));
     }
 
     // ---- the nudge ----
