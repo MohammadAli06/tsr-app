@@ -80,3 +80,9 @@ select pg_temp.expect('student_claims: the three time columns are exact UTC inst
         and updated_at = timestamptz '2026-12-15 08:00:00+00' and claimed_by_token = 960002 and status = 'used' from classes.student_claims where id = 960002));
 select pg_temp.expect('student_claims: an unclaimed row keeps a NULL claimed_by_token, the code is whole',
     (select claimed_by_token is null and char_length(code) = 32 from classes.student_claims where id = 960001));
+
+-- place names: public GeoNames data, copied as it stands in the source (the rows of db/synthetic/geo-fixtures.sql)
+select pg_temp.expect('the three place name tables are copied',
+    (select count(*) = 8 from platform.geo_countries) and (select count(*) = 10 from platform.geo_postal_codes) and (select count(*) = 32 from platform.geo_cities));
+select pg_temp.expect('a country keeps its accented name and its flag',
+    (select name = 'Åland Islands' and has_postal_codes and postal_code_regex is null from platform.geo_countries where code = 'AX'));
