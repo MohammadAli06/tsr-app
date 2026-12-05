@@ -25,7 +25,7 @@ internal static class DonorList
                 join classes.v_enrolments cs on cs.token_no = m.token
                 join classes.v_classes c on c.id = cs.class_id
                 where cs.removed_at is null and c.status = 'A'
-                order by m.name
+                order by rtrim(m.name::text) collate "geo_ci_ai" nulls first
                 limit {MaxRows}
                 """,
             row => new Donor(row.TextOrNull("Name"), row.TextOrNull("Email"), row.TextOrNull("Mobile"), row.TextOrNull("City"), row.TextOrNull("State"), row.TextOrNull("Country"), row.TextOrNull("Zip")),

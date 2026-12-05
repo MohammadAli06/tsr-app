@@ -11,6 +11,7 @@ namespace Tsr.Classes.Api;
 internal sealed class ClassScopes(NpgsqlDataSource source) : IClassScopes
 {
     private const int MaxClasses = 10000;
+    private const int MaxOffered = 500;
 
     internal sealed record Fact(int Id, int Gender, string? City, string? Country, int? LevelId, string? Code, string? Name);
 
@@ -39,6 +40,46 @@ internal sealed class ClassScopes(NpgsqlDataSource source) : IClassScopes
         return new ClassMemberships(rows[0].Taught, rows[0].Flagged, rows[0].Enrolled);
     }
 
+    // PHP ClassStudentsModel::getEnrolmentStats: no removed_at filter, no class status filter, no distinct; the MCQ flag counts on any row.
+    public async Task<(int ClassCount, bool McqAdmin)> EnrolmentStatsAsync(int token, CancellationToken ct)
+    {
+        var rows = await source.ListAsync(
+            $"""
+                select (count(*) filter (where status = 'A'))::int as "ClassCount", coalesce(bool_or(mcq_admin = 1), false) as "McqAdmin"
+                from classes.class_students where token_no = {token}
+                """,
+            row => (row.Int("ClassCount"), row.Bool("McqAdmin")),
+            ct);
+        return rows[0];
+    }
+
+    // One value per MariaDB utf8mb4_unicode_520_ci value (PHP: select distinct ... order by ... limit 500). The collation is in the database, so the grouping is too.
+    public async Task<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)> OfferedPlacesAsync(IReadOnlyCollection<int> genders, CancellationToken ct)
+    {
+        var wanted = genders.ToArray();
+        var cities = await source.ListAsync(
+            $"""
+                select min(rtrim(city)) as "Value" from classes.classes
+                where status = 'A' and coalesce(gender, 0) = any({wanted}) and rtrim(city) <> ''
+                group by rtrim(city) collate "geo_ci_ai"
+                order by rtrim(min(rtrim(city))) collate "geo_ci_ai"
+                limit {MaxOffered}
+                """,
+            row => row.Text("Value"),
+            ct);
+        var countries = await source.ListAsync(
+            $"""
+                select min(rtrim(country)) as "Value" from classes.classes
+                where status = 'A' and coalesce(gender, 0) = any({wanted}) and rtrim(country) <> ''
+                group by rtrim(country) collate "geo_ci_ai"
+                order by rtrim(min(rtrim(country))) collate "geo_ci_ai"
+                limit {MaxOffered}
+                """,
+            row => row.Text("Value"),
+            ct);
+        return (cities, countries);
+    }
+
     public async Task<ClassFacts?> ActiveClassAsync(int classId, CancellationToken ct)
     {
         var facts = await FactsAsync(classId, ct);
@@ -61,7 +102,7 @@ internal sealed class ClassScopes(NpgsqlDataSource source) : IClassScopes
                 select ct.class_id as "ClassId", t.name as "Name" from classes.class_tags ct
                 join classes.tags t on t.id = ct.tag_id
                 where ct.deleted_at is null and t.deleted_at is null and ({classId}::int is null or ct.class_id = {classId})
-                order by t.name
+                order by rtrim(t.name::text) collate "geo_ci_ai" nulls first
                 """,
             row => new TagRow(row.Int("ClassId"), row.Text("Name")),
             ct);

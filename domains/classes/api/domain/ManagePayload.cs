@@ -116,13 +116,13 @@ internal static class ManagePayload
                 $"""
                 select t.id as "Id", t.name as "Name" from classes.class_tags ct join classes.tags t on t.id = ct.tag_id
                 where ct.class_id = {id} and t.deleted_at is null and ct.deleted_at is null
-                order by t.name, t.id
+                order by rtrim(t.name::text) collate "geo_ci_ai" nulls first, t.id
                 limit {MaxRows}
                 """,
                 ReadOption,
                 ct)
             : source.ListAsync(
-                $"""select id as "Id", name as "Name" from classes.tags where deleted_at is null order by name, id limit {MaxRows}""",
+                $"""select id as "Id", name as "Name" from classes.tags where deleted_at is null order by rtrim(name::text) collate "geo_ci_ai" nulls first, id limit {MaxRows}""",
                 ReadOption,
                 ct);
 

@@ -56,17 +56,17 @@ internal static class AllocatedRegistrations
                        r.interests as "Interests", r.other_interests as "OtherInterests", a.code as "ClassCode", a.level as "AllocatedLevel", a.teacher as "Teacher", a.teacher_name as "TeacherName", a.extra as "ExtraStudents"
                 from (
                     select token, max(for_classid) as for_classid, max(created_at) as created_at, max(modified_at) as modified_at,
-                           max(residence_location::text collate "C") as residence_location, max(work_location::text collate "C") as work_location,
-                           max(class_level::text collate "C") as class_level, max(class_number::text collate "C") as class_number, max(profession::text collate "C") as profession,
-                           max(interests::text collate "C") as interests, max(other_interests::text collate "C") as other_interests
+                           max(residence_location::text collate "geo_ci_ai") as residence_location, max(work_location::text collate "geo_ci_ai") as work_location,
+                           max(class_level::text collate "geo_ci_ai") as class_level, max(class_number::text collate "geo_ci_ai") as class_number, max(profession::text collate "geo_ci_ai") as profession,
+                           max(interests::text collate "geo_ci_ai") as interests, max(other_interests::text collate "geo_ci_ai") as other_interests
                     from membership.class_registrations
                     group by token
                 ) r
                 join identity.v_users u on u.token = r.token
                 left join membership.member_profiles p on p.user_id = u.id
                 join lateral (
-                    select max(c.code::text collate "C") as code, max(c.level_name::text collate "C") as level, max(c.teacher) as teacher, max(t.name::text collate "C") as teacher_name,
-                           max(c.extra_students::text collate "C") as extra
+                    select max(c.code::text collate "geo_ci_ai") as code, max(c.level_name::text collate "geo_ci_ai") as level, max(c.teacher) as teacher, max(t.name::text collate "geo_ci_ai") as teacher_name,
+                           max(c.extra_students::text collate "geo_ci_ai") as extra
                     from classes.v_enrolments cs
                     join classes.v_classes c on c.id = cs.class_id and c.status = 'A'
                     left join membership.v_members t on t.token = c.teacher

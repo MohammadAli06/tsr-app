@@ -50,7 +50,7 @@ internal sealed class RegistrationGetHandler(NpgsqlDataSource source)
             ct)).FirstOrDefault();
 
         var options = await source.ListAsync(
-            $"select id, name from membership.interest_options where is_active order by sort_order, name limit {MaxRows}",
+            $"select id, name from membership.interest_options where is_active order by sort_order, rtrim(name::text) collate \"geo_ci_ai\" nulls first limit {MaxRows}",
             row => (Id: row.Int("id"), Name: row.Text("name")),
             ct);
 

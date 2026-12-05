@@ -51,7 +51,7 @@ internal static class TeacherSearch
               and (m.token = {AlwaysCandidate}
                    or m.token in (select cs.token_no from classes.class_students cs where cs.removed_at is null and cs.status = 'A'))
               and (not {gentsClass} or m.token = {AlwaysCandidate} or lower(m.gender) in ('1', 'male'))
-            order by m.name, m.token
+            order by rtrim(m.name::text) collate "geo_ci_ai" nulls first, m.token
             limit {Limit}
             """,
             row => new Row(row.Int("Token"), row.TextOrNull("Name")),

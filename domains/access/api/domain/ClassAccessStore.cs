@@ -100,7 +100,8 @@ internal static partial class ClassAccessStore
     {
         var genders = await op.GendersAsync(ct);
         var active = await classes.ActiveClassesAsync(ct);
-        return ClassAccessRules.OfferedValues(conditions, ClassAccessRules.Cities(active, genders), ClassAccessRules.Countries(active, genders), ClassAccessRules.Tags(active, genders));
+        var places = await classes.OfferedPlacesAsync(genders, ct);
+        return ClassAccessRules.OfferedValues(conditions, ClassAccessRules.Places(places.Cities), ClassAccessRules.Places(places.Countries), ClassAccessRules.Tags(active, genders));
     }
 
     /// <summary>True when every level id is a level.</summary>

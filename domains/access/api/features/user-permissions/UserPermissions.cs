@@ -43,8 +43,8 @@ internal static class UserPermissionsEndpoint
 
 /// <summary>
 /// Sign-in is the only gate. The class facts come from the classes port. PHP counts enrolments over every class
-/// row, removed and inactive ones too (its own code says so); the port gives active, current ones, so the counts
-/// can differ once classes exist. With no classes yet both are zero.
+/// row, removed and inactive ones too (its own code says so), so this route asks the port for PHP's counts
+/// (<see cref="IClassScopes.EnrolmentStatsAsync"/>), not for the active, current memberships that /me/permissions uses.
 /// </summary>
 internal sealed class UserPermissionsHandler(Permissions permissions, IClassScopes classes, TimeProvider clock)
 {
@@ -57,7 +57,8 @@ internal sealed class UserPermissionsHandler(Permissions permissions, IClassScop
 
         var roleId = await permissions.RoleIdAsync(caller, ct);
         var memberships = await classes.MembershipsAsync(caller.Token, ct);
-        var answer = LegacyPermissions.Build(roleId, memberships.Enrolled.Count, memberships.McqFlagged.Count > 0, memberships.Taught.Count);
+        var stats = await classes.EnrolmentStatsAsync(caller.Token, ct);
+        var answer = LegacyPermissions.Build(roleId, stats.ClassCount, stats.McqAdmin, memberships.Taught.Count);
         return Results.Json(new UserPermissionsResponse(
             answer.Version,
             answer.Permissions,

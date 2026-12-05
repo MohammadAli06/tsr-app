@@ -36,7 +36,7 @@ internal static class TransferRoster
                 where cs.class_id = {classId} and cs.status = 'I' and cs.removed_at is not null and cs.removed_reason like 'Class deactivated:%'
                   and not exists (select 1 from classes.class_students act where act.token_no = cs.token_no and act.removed_at is null and act.status = 'A')
                 group by m.user_id, m.name, m.token, u.email, m.mobile
-                order by m.name, m.token
+                order by rtrim(m.name::text) collate "geo_ci_ai" nulls first, m.token
                 limit {MaxRows}
                 """,
             row => new Cohort(row.Int("Token"), row.TextOrNull("Name"), row.TextOrNull("Email"), row.TextOrNull("Mobile"), row.TextOrNull("RemovedOn")),

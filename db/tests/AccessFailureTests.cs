@@ -242,6 +242,10 @@ public sealed class AccessFailureTests
 
         public Task<ClassFacts?> ActiveClassAsync(int classId, CancellationToken ct) => inner.ActiveClassAsync(classId, ct);
 
+        public Task<(int ClassCount, bool McqAdmin)> EnrolmentStatsAsync(int token, CancellationToken ct) => inner.EnrolmentStatsAsync(token, ct);
+
+        public Task<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)> OfferedPlacesAsync(IReadOnlyCollection<int> genders, CancellationToken ct) => inner.OfferedPlacesAsync(genders, ct);
+
         public Task<IReadOnlyList<ClassFacts>> ActiveClassesAsync(CancellationToken ct)
         {
             budget.Calls++;

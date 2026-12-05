@@ -47,7 +47,7 @@ internal static class ClassCreateOptionsSlice
         }
 
         var tags = await source.ListAsync(
-            $"""select id as "Id", name as "Name" from classes.tags where deleted_at is null order by name, id limit {MaxTags}""",
+            $"""select id as "Id", name as "Name" from classes.tags where deleted_at is null order by rtrim(name::text) collate "geo_ci_ai" nulls first, id limit {MaxTags}""",
             row => new Tag(row.Int("Id"), row.TextOrNull("Name")),
             ct);
         var wire = tags.Select(t => new Dictionary<string, object?> { ["id"] = t.Id, ["name"] = PhpText.HtmlDecode(t.Name ?? string.Empty) }).ToList();

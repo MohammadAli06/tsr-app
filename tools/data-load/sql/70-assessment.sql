@@ -9,4 +9,12 @@ select staging.load_table('assessment', 'spot_quiz_responses', 'assessment.spot_
 select staging.load_table('assessment', 'spot_quiz_submissions', 'assessment.spot_quiz_submissions');
 select staging.load_table('assessment', 'quiz_registrations', 'assessment.quiz_registrations');
 select staging.load_table('assessment', 'quiz_responses', 'assessment.quiz_responses');
+
+-- MariaDB compares text ignoring trailing spaces (its collations are PAD SPACE), so PHP joins a class's copy to its standard MCQ
+-- whether or not either code ends with a space. PostgreSQL does not, so the two code columns lose their trailing spaces here.
+-- Measured on the real data, 5 Dec 2026: three rows, and the MCQ adherence count then equals PHP's.
+with trimmed as (update assessment.standard_mcqs set code = rtrim(code::text) where code::text <> rtrim(code::text) returning 1)
+select staging.add_detail('assessment.standard_mcqs', 'trailing_spaces_removed', 'code', (select count(*) from trimmed));
+with trimmed as (update assessment.spot_quizzes set mcq_code = rtrim(mcq_code::text) where mcq_code::text <> rtrim(mcq_code::text) returning 1)
+select staging.add_detail('assessment.spot_quizzes', 'trailing_spaces_removed', 'mcq_code', (select count(*) from trimmed));
 commit;
