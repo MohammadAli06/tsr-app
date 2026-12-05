@@ -190,5 +190,18 @@ class Paths(unittest.TestCase):
                 rp.parameter_sets(template)
 
 
+class PostBodies(unittest.TestCase):
+    def test_every_post_route_gets_real_lookups_and_refused_bodies(self):
+        bodies = rp.post_bodies({"level": "4", "city": "Town", "country": "Land", "tag": "Tag"})
+        self.assertEqual(set(bodies), {"/geo/cities", "/geo/postal", "/admin/class-access/preview"})
+        for sent in bodies.values():
+            self.assertIn({}, sent)
+            self.assertGreaterEqual(len(sent), 10)
+        self.assertEqual(bodies["/admin/class-access/preview"][0], {"gender": 1, "conditions": [{"field": "level", "value": 4}]})
+
+    def test_a_missing_level_is_sent_as_zero(self):
+        self.assertEqual(rp.post_bodies({})["/admin/class-access/preview"][0]["conditions"][0]["value"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

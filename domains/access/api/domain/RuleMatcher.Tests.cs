@@ -57,6 +57,16 @@ public sealed class RuleMatcherTests
     }
 
     [Test]
+    public void Text_is_compared_ignoring_trailing_spaces_as_MariaDB_does()
+    {
+        Assert.That(RuleMatcher.Matches(Rule(null, Inc("country", "India")), Class(country: "India ")), Is.True);
+        Assert.That(RuleMatcher.Matches(Rule(null, Inc("city", "Pune ")), Class(city: "Pune")), Is.True);
+        Assert.That(RuleMatcher.Matches(Rule(null, Not("country", "India")), Class(country: "India ")), Is.False);
+        Assert.That(RuleMatcher.Matches(Rule(null, Inc("tag", "online")), Class(tags: "online ")), Is.True);
+        Assert.That(RuleMatcher.Matches(Rule(null, Inc("country", "India")), Class(country: " India")), Is.False);
+    }
+
+    [Test]
     public void A_level_condition_compares_the_level_id()
     {
         var rule = Rule(null, new RuleCondition("level", false, null, 2));

@@ -91,6 +91,44 @@ QUERY_SQL = {
     "topic": "select topic from spot_quizzes where topic is not null and topic <> '' order by md5(concat(id, 'read-parity')) limit 1",
     "token": "select token from users where token > 0 order by md5(concat(id, 'read-parity')) limit 1",
 }
+# POST routes that only read (the rest of the catalog's POST routes write, and are not replayed on real data). Their bodies
+# take fixed place values, and class values that are rows of the copy (one each, kept in memory).
+POST_SQL = {
+    "level": "select id from class_levels order by md5(concat(id, 'read-parity')) limit 1",
+    "city": "select city from classes where status = 'A' and city is not null and city <> '' order by md5(concat(id, 'read-parity')) limit 1",
+    "country": "select country from classes where status = 'A' and country is not null and country <> '' order by md5(concat(id, 'read-parity')) limit 1",
+    "tag": "select t.name from tags t join class_tags ct on ct.tag_id = t.id where t.deleted_at is null and ct.deleted_at is null order by md5(concat(t.id, 'read-parity')) limit 1",
+}
+
+
+def post_bodies(data: dict[str, str]) -> dict[str, list]:
+    """The bodies sent to each POST route that only reads: real lookups, ones that find nothing, and ones both sides refuse."""
+    level = int(data["level"]) if data.get("level", "").isdigit() else 0
+    by_level = {"field": "level", "value": level}
+    return {
+        "/geo/cities": [
+            {"country": "IN", "query": "mum"}, {"country": "in", "query": "Del"}, {"country": "PK", "query": "kar"}, {"country": "US", "query": "new y"},
+            {"country": "GB", "query": "lon"}, {"country": "IN", "query": "zzzz"}, {"country": "IN", "query": "a"}, {"country": "IN", "query": "%"},
+            {"country": "XX", "query": "mum"}, {"country": "IN", "query": ""}, {"country": "IN"}, {"query": "mum"}, {}, [],
+        ],
+        "/geo/postal": [
+            {"country": "IN", "code": "400001"}, {"country": "in", "code": "110001"}, {"country": "US", "code": "10001"}, {"country": "GB", "code": "SW1A"},
+            {"country": "PK", "code": "74000"}, {"country": "IN", "code": "000000"}, {"country": "IN", "code": " 400001 "}, {"country": "XX", "code": "1"},
+            {"country": "IN", "code": ""}, {"country": "IN"}, {"code": "400001"}, {}, [],
+        ],
+        "/admin/class-access/preview": [
+            {"gender": 1, "conditions": [by_level]}, {"gender": 2, "conditions": [by_level]}, {"conditions": [by_level]},
+            {"gender": 1, "conditions": [{"field": "city", "value": data.get("city", "")}]},
+            {"gender": 2, "conditions": [{"field": "country", "value": data.get("country", "")}]},
+            {"gender": 1, "conditions": [{"field": "tag", "value": data.get("tag", "")}]},
+            {"gender": 1, "conditions": [by_level, {"field": "country", "value": data.get("country", "")}]},
+            {"gender": 1, "conditions": [{"field": "level", "value": 999999}]}, {"gender": 1, "conditions": [{**by_level, "negate": True}]},
+            {"gender": 3, "conditions": [by_level]}, {"gender": 1, "conditions": [{"field": "city", "value": "no such city"}]},
+            {"gender": 1, "conditions": []}, {"gender": 1}, {}, [],
+        ],
+    }
+
+
 # Keys that hold the time of the answer, and the hash of the permission list (it follows the list, which is compared itself).
 IGNORED_KEYS = {"issued_at", "revision"}
 # Values only this API has, by the owner's decision: left out of a list before it is compared.
@@ -176,8 +214,13 @@ class Side:
             raise SystemExit(f"read-parity: sign-in failed at the {self.name} emulator (is it up?)")
         return answer["idToken"]
 
-    def get(self, path: str, token: str) -> tuple[int, bytes, str]:
-        req = urllib.request.Request(self.base + path, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+    def get(self, path: str, token: str, body=None) -> tuple[int, bytes, str]:
+        """The answer to a GET, or to a POST of the body as JSON when one is given."""
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+        data = None
+        if body is not None:
+            data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
+        req = urllib.request.Request(self.base + path, data, headers)
         try:
             with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
                 return r.status, r.read(), r.headers.get("Content-Type", "")
@@ -507,6 +550,7 @@ def main() -> int:
     ap.add_argument("--only", help="only routes whose path holds this text")
     ap.add_argument("--per-route", type=int, default=3, help="real paths tried for each route that has a path parameter")
     ap.add_argument("--no-query", action="store_true", help="do not try query parameters")
+    ap.add_argument("--no-post", action="store_true", help="do not replay the POST routes that only read")
     ap.add_argument("--out", type=pathlib.Path, default=ROOT / "build/read-parity")
     ap.add_argument("--php", default="http://127.0.0.1:18092")
     ap.add_argument("--new", default="http://127.0.0.1:8088")
@@ -516,7 +560,11 @@ def main() -> int:
     new = Side("new API", args.new, 19099, "demo-tsr-app")
     members = sample_members(args.per_role)
     paths = routes(args.routes, args.only)
-    if not members or not paths:
+    posts = {}
+    if not args.no_post:
+        values = {name: (rows[0][0] if (rows := _copy_rows(sql)) and rows[0] else "") for name, sql in POST_SQL.items()}
+        posts = {p: bodies for p, bodies in post_bodies(values).items() if not args.only or args.only in p}
+    if not members or not (paths or posts):
         raise SystemExit("read-parity: no members or no routes to replay")
 
     asked = query_parameters()
@@ -528,15 +576,19 @@ def main() -> int:
         strings, unknown = query_variants(asked.get(path, []), data) if not skip_query else ([], [])
         if unknown:
             untried[path] = unknown
-        real_paths[path] = plain + [f"{p}?{q}" for p in plain[:2] for q in strings]
+        real_paths[path] = [(p, None) for p in plain] + [(f"{p}?{q}", None) for p in plain[:2] for q in strings]
+    gets = len(paths)
+    for path, bodies in posts.items():
+        real_paths[f"POST {path}"] = [(path, body) for body in bodies]
+    paths = paths + [f"POST {p}" for p in posts]
     outcome: dict[str, Counter] = defaultdict(Counter)
     where: dict[str, Counter] = defaultdict(Counter)
     by_role: dict[int, Counter] = defaultdict(Counter)
     for n, (role, email) in enumerate(members, 1):
         tokens = php.token(email), new.token(email)
         for path in paths:
-            for real in real_paths[path]:
-                kind, differing = compare(php.get(real, tokens[0]), new.get(real, tokens[1]), TIES.get(path), path in FILE_ANY_ORDER, TRIMMED_COLUMNS.get(path),
+            for real, body in real_paths[path]:
+                kind, differing = compare(php.get(real, tokens[0], body), new.get(real, tokens[1], body), TIES.get(path), path in FILE_ANY_ORDER, TRIMMED_COLUMNS.get(path),
                                          path in MERGED_TOPIC_COLUMNS)
                 outcome[path][kind] += 1
                 by_role[role]["equal" if kind.startswith("equal") else "PHP fails" if kind == PHP_FAILS else "different"] += 1
@@ -545,7 +597,7 @@ def main() -> int:
         print(f"member {n} of {len(members)} done", file=sys.stderr)
 
     requests = sum(len(v) for v in real_paths.values())
-    lines = [f"== Read parity: {len(paths)} GET routes ({requests} paths) x {len(members)} members ({len(Counter(r for r, _ in members))} roles). Counts and key paths only."]
+    lines = [f"== Read parity: {gets} GET routes and {len(posts)} POST routes that only read ({requests} requests) x {len(members)} members ({len(Counter(r for r, _ in members))} roles). Counts and key paths only."]
     empty = [p for p in paths if not real_paths[p]]
     same = [p for p in paths if outcome[p] and all(k.startswith("equal") or k == PHP_FAILS for k in outcome[p])]
     lines.append(f"routes equal for every member: {len(same)} of {len(paths)}")
