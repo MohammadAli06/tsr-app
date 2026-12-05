@@ -3,7 +3,7 @@
 #         that are not there are added, and the ones that differ are counted.
 # The domain files in sql/ do the loading; this list drives the export and the emptiness check. A table listed here that no
 # domain file loads is reported as NOT LOADED. Not listed on purpose: the 10 leave-behind tables, class_access,
-# calendar_table, the geo_* tables (loaded from GeoNames by tools/geonames/load.php), and content.articles / access.roles
+# calendar_table, and content.articles / access.roles
 # (PostgreSQL only).
 users identity.users load
 account_deletion_requests identity.account_deletion_requests load
@@ -27,6 +27,10 @@ lookups platform.lookups merge
 admin_access_log platform.admin_access_log load
 feedback platform.feedback load
 outbound_messages platform.outbound_messages load
+# Place names: public GeoNames data, copied as PHP holds it so that both sides answer the same (no loader here yet).
+geo_countries platform.geo_countries load
+geo_postal_codes platform.geo_postal_codes load
+geo_cities platform.geo_cities load
 holy_quran content.holy_quran load
 class_levels classes.class_levels load
 class_events classes.class_events load

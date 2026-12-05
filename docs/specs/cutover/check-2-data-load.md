@@ -46,7 +46,7 @@ on 3 Dec 2026. Every source table of `tables.txt` is in it. The 17 tables the lo
 | Table | Rows | What happens to it |
 |---|---|---|
 | `student_claims` | 0 | Was the gap; in the load since step 3 |
-| `geo_cities`, `geo_countries`, `geo_postal_codes` | 171,176; 252; 902,546 | Not copied: loaded here from GeoNames. The rehearsal must show the same counts |
+| `geo_cities`, `geo_countries`, `geo_postal_codes` | 171,176; 252; 902,546 | Copied by the load since 5 Dec 2026 (see "The place names" below) |
 | `class_access_legacy` | 2,294 | Left behind: the old `class_access` table, renamed when the access rules replaced it (tsr-account migration `2026_09_28_class_access_cutover`); only that migration names it |
 | `schema_migrations` | 59 | PHP's own migration record; not needed here |
 | `calendar_table` | 11,323 | On the leave-behind list |
@@ -99,7 +99,7 @@ Two more runs on the real data, each into a fresh database, with the new tool:
 What the value check does not see (also in the README): values swapped between rows, wrong text, a wrong time that
 is neither the earliest nor the latest, and sums that cancel. Check 3, read parity through the API, covers those.
 
-Not done yet in this check: the place names, and the reload of the dev stack's own database. The three rehearsal
+Not done yet in this check: the reload of the dev stack's own database (the place names: see below). The three rehearsal
 databases were dropped on 5 Dec 2026.
 
 ## The quiz competition's state, done on 5 Dec 2026
@@ -108,6 +108,15 @@ databases were dropped on 5 Dec 2026.
 fresh, migrated database (dropped afterwards): 6 documents imported, each of the kind this API reads; the
 replaced-winners file does not exist yet, so it has no row; a second run was refused. `quiz_superusers.json` is left
 out: no PHP code reads it. Whether this API then answers as PHP does from these documents is for check 3.
+
+## The place names, done on 5 Dec 2026
+
+This repository has no GeoNames loader: PHP's (`tools/geonames/load.php` in tsr-account) downloads the day's files, so
+a new download would not give the rows PHP holds. The three tables are public data with the same columns on both
+sides, so the load now copies them (`tables.txt`, `sql/40-platform.sql`). Run on the real source into a fresh,
+migrated database (dropped afterwards): 252 countries, 902,546 postal codes and 171,176 cities loaded, 0 rejected,
+0 value differences (13 more columns compared). The whole load is now 64 targets, 1,818,273 source rows, 36 seconds.
+The three synthetic proofs pass. A loader for the yearly refresh is still to be built; the cut-over does not need it.
 
 ## It passes when
 
@@ -122,7 +131,7 @@ Everything the cut-over needs is in scope: the aim is that tsr-account can be sw
 state PHP holds, not only the tables the load moves today:
 
 - **The quiz competition's state** (JSON files in PHP): an import into `assessment.quiz_state`.
-- **Place names** (`platform.geo_*`): the GeoNames load, run and counted as part of the rehearsal.
+- **Place names** (`platform.geo_*`): copied by the load, counted as part of the rehearsal.
 - **Any other state outside MariaDB**: the folders PHP writes to (`state`, `cache`, `logs`, uploads) are listed and
   each is marked moved, rebuilt here, or not needed, with the reason.
 - **Every source table** is either loaded or on the written leave-behind list with its reason (step 1).
