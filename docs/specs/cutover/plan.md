@@ -29,7 +29,7 @@ The data has one home at a time. Once it moves, everything that still reads Mari
 
 **Decided (owner, 4 Dec 2026): both PHP front ends are frozen at the cut-over**, the mobile API and the web app,
 because the database itself changes. From that moment admins work in the app. The five differences above are
-then unavailable until they are built here; none looks like a blocker (decision 1 below).
+built here before the cut-over (decision 1 below).
 
 ## Checks before the cut-over, cheapest first
 
@@ -37,7 +37,7 @@ then unavailable until they are built here; none looks like a blocker (decision 
 |---|---|---|---|
 | 1 | Close the known gaps: issue 180, the rest of tsr-account's 1.7 and 1.8 migrations, the export parity rerun, a diff of PHP's router for new routes | Parity on synthetic data is complete | Done on 4 Dec 2026 against tsr-account 1.8.0 (`fb99a56e`): issue 180 fixed (PR 186); PHP's router and the route catalog hold the same 230 routes; all seven migrations since the ported reference are here; export parity 41 of 41 the same |
 | 2 | Data-load rehearsal on the real data, on the dev stack: every table, counts and checksums per table, timed, rerunnable | The move works, and how long it takes | The tables pass (5 Dec 2026): 64 targets with the place names, 0 rows rejected, 0 value differences over 637 columns, 36 seconds. The quiz competition's state imports too (6 documents), and the dev stack's database was reloaded from the same source. Open: whether to repeat it on a fresh production restore. Detail: `check-2-data-load.md` |
-| 3 | Read parity on real data: every GET replayed for a sample of members against PHP and against this API, the JSON compared, only counts of differences reported | This API gives PHP's answers on real, irregular data | GET routes done (5 Dec 2026): 132 routes, 248 paths, 13 members: no status code differs and every route is equal, under rules the report lists (ties PHP leaves open, files, one permission added here). One real gap was found and fixed (a surah's name key). Open: POST routes that only read, query parameters, more and irregular members, callers chosen for the path. Detail: `check-3-read-parity.md` |
+| 3 | Read parity on real data: every GET replayed for a sample of members against PHP and against this API, the JSON compared, only counts of differences reported | This API gives PHP's answers on real, irregular data | GET routes done with their query parameters (5 Dec 2026): 132 routes, 690 paths, 13 members: no status code differs and every route is equal, under rules the report lists (ties PHP leaves open, files, one permission added here). Five real gaps were found and fixed (a surah's name key, a spaces-only topic, a score's rounding, a topic's trailing space, a number as text). Found on the way: PHP's own PDF maker fails on the large reports. Open: POST routes that only read, search with a query, more and irregular members, callers chosen for the path. Detail: `check-3-read-parity.md` |
 | 4 | Patrol on iOS, and every journey against the loaded copy | The write paths and the real app on both platforms | Android only, synthetic data only (reviewer 20 of 20, personas 39 of 39, 3 Dec 2026) |
 | 5 | Each outside service once for real: FCM to a test phone, Firebase account deletion on a test account, Google Sheets, a WhatsApp send | The fakes behave like the real services | None proven |
 | 6 | Load test at the real data size | No slow query appears at real volumes | `docs/specs/load-test` exists; not run at real size |
@@ -53,8 +53,8 @@ this repository, a log or a report: only counts and table names.
 1. PHP is frozen: the API and the web app stop taking writes. A final MariaDB snapshot is kept.
 2. The final load into PostgreSQL. Counts and checksums must meet the rules the rehearsal set.
 3. A smoke test with the reviewer account, then the route is switched.
-4. Rollback: before this API accepts its first write, switch back. After that, fix forward; PHP stays read-only for
-   an agreed number of days.
+4. Rollback: before this API accepts its first write, switch back. After that, fix forward; PHP is not
+   brought back (decision 6).
 
 ## Go or no-go
 
@@ -63,15 +63,39 @@ this repository, a log or a report: only counts and table names.
 - A restore from backup has been done once.
 - Every outside service has one real success.
 
-## Decisions for the owner
+## Decisions (owner, 5 Dec 2026)
 
-1. Settled: the PHP web app is frozen at the cut-over, with the PHP API. Still open: must any of the five
-   web-only differences be closed before the cut-over, and is the frozen web app switched off or left readable on
-   the old data?
-2. How released store builds reach this API: the same host with a proxy per path (rollback is one setting), or a
-   new build with a new address?
-3. WhatsApp: build the runner here, or point the Node notifier at PostgreSQL for a while?
-4. How long may PHP be read-only on the day?
+1. **The five web-only differences are built here before the cut-over** (answer: "Yes"). Read as all five: the cross-member
+   parent-links list, the `summary-report:read` grant, the quiz participation statistics by city, the two how-to video links
+   and the legacy "extra students" clean-up. The PHP web app is frozen at the cut-over, with the PHP API. The frozen web app is
+   switched off (decision 6).
+2. **A forced upgrade at the move, and no adapter.** A new app build calls this API, and every older build is made to
+   upgrade (the minimum build in the version catalog). So released builds do not need to reach this API. What it needs: the
+   new build live on both stores before the move, and the host old builds call still answering the version check, so that an old
+   build learns it must upgrade (decision 7 says which host and what answers it).
+   **The new build calls `api.thestrongrope.com`** (owner, 5 Dec 2026), a host of its own for this API, so the hosts old
+   builds know are not reused for it.
+3. **WhatsApp keeps Baileys**: the Node notifier stays and is not rebuilt here. It must then read this side's data, and its
+   missing-conduction reminder, which fetches a PHP page today, needs a source here.
+4. **PHP is under a code freeze from the week of 7 Dec 2026**: only critical fixes. So tsr-account stops moving and parity is
+   measured against a fixed target (1.8.0 plus the two class-code fixes merged on 5 Dec).
+5. **The window on the day is about one hour** (owner, 5 Dec 2026: "a small downtime about 1hr while we switch databases").
+   This is the "agreed window" of the go or no-go list: from the freeze of PHP's writes to the new API taking writes. If the
+   load and its checks are not done inside it, PHP's writes are turned back on and the move is tried another day.
+6. **PHP is not live after the switch** (owner, 5 Dec 2026: it points to the MariaDB database). So there is no read-only PHP
+   period, and the frozen web app is switched off (this closes the open part of decision 1). The fallback is the final
+   MariaDB snapshot and the stopped PHP stack; rollback is only possible before this API takes its first write (the day,
+   step 4).
+7. **`account.thestrongrope.com` is repointed to `app.thestrongrope.com`** (owner, 5 Dec 2026), the web build of the app.
+   What follows, not yet built or checked:
+   - Released mobile builds call `mobile-api.thestrongrope.com` (`hosts/app/lib/core/constants/app_constants.dart`), not the
+     account host. **`mobile-api.thestrongrope.com` is switched to `api.thestrongrope.com`** (owner, 5 Dec 2026), so this
+     API answers old builds and its `GET /app-version` tells them to upgrade (decision 2). Not checked: that an old build's
+     requests reach this API's routes unchanged through that host (path prefix, certificate), and that the minimum build
+     is raised in this API's version catalog at the move.
+   - Links already shared on the account host must open in the web app: `/join/<code>`, the parent invite link, the claim
+     link `/claim/<code>` and the guide link `/guide.php?guide=<slug>` (`TSR_PUBLIC_WEB_BASE`).
+   - The desktop app page `/desktop_app.php` (tsr-account 1199; public, linked only from the admin menu) has no page here.
 
 ## Not checked
 

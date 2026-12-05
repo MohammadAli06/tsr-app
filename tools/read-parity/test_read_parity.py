@@ -60,18 +60,108 @@ class NewOnly(unittest.TestCase):
         self.assertEqual(rp._class_number({"class": "SM1-2"})[2], 1)
 
 
+def workbook(rows) -> bytes:
+    import io
+
+    import openpyxl
+    book = openpyxl.Workbook()
+    for row in rows:
+        book.active.append(row)
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
 class Compare(unittest.TestCase):
-    def test_a_file_is_equal_when_status_and_content_type_agree(self):
-        self.assertEqual(rp.compare((200, b"%PDF-a", "application/pdf"), (200, b"%PDF-bb", "application/pdf; x=1"), file=True)[0], "equal 200")
+    def test_a_pdf_is_equal_when_status_and_content_type_agree(self):
+        self.assertEqual(rp.compare((200, b"%PDF-a", "application/pdf"), (200, b"%PDF-bb", "application/pdf; x=1"))[0], "equal 200")
 
     def test_a_file_of_another_kind_is_a_difference(self):
-        self.assertEqual(rp.compare((200, b"a", "application/pdf"), (200, b"a2", "text/html"), file=True)[0], "content type")
+        self.assertEqual(rp.compare((200, b"a", "application/pdf"), (200, b"a2", "text/html"))[0], "content type")
 
-    def test_a_refusal_of_a_file_route_is_still_compared_as_json(self):
-        self.assertEqual(rp.compare((403, b'{"detail":"a"}', "application/json"), (403, b'{"detail":"b"}', "application/json"), file=True)[0], "body")
+    def test_a_refusal_of_a_file_route_is_compared_as_json(self):
+        self.assertEqual(rp.compare((403, b'{"detail":"a"}', "application/json"), (403, b'{"detail":"b"}', "application/json"))[0], "body")
+
+    def test_workbooks_with_the_same_cells_are_equal(self):
+        self.assertEqual(rp.compare((200, workbook([["a", 1], ["b", 2]]), XLSX), (200, workbook([["a", 1], ["b", 2, None]]), XLSX))[0], "equal 200")
+
+    def test_a_changed_cell_is_named_by_its_sheet_only(self):
+        self.assertEqual(rp.compare((200, workbook([["a", 1]]), XLSX), (200, workbook([["a", 2]]), XLSX)), ("workbook", ["sheet 1 (cells)"]))
+
+    def test_reordered_rows_and_missing_rows_are_told_apart(self):
+        self.assertEqual(rp.workbook_diff(workbook([["a"], ["b"]]), workbook([["b"], ["a"]])), ["sheet 1 (order of rows)"])
+        self.assertEqual(rp.workbook_diff(workbook([["a"], ["b"]]), workbook([["a"]])), ["sheet 1 (number of rows)"])
+
+    def test_a_whole_number_is_one_value_however_it_is_written_but_text_is_not_a_number(self):
+        self.assertEqual(rp.workbook_diff(workbook([["a", 2.0]]), workbook([["a", 2]])), [])
+        self.assertEqual(rp.workbook_diff(workbook([["a", "2"]]), workbook([["a", 2]])), ["sheet 1 (cells)"])
+        self.assertEqual(rp.workbook_diff(workbook([["a", 2.5]]), workbook([["a", 2]])), ["sheet 1 (cells)"])
+
+    def test_any_order_ignores_the_order_and_the_serial_number_only(self):
+        php = workbook([["Sr. No.", "Name"], [1, "a"], [2, "b"]])
+        self.assertEqual(rp.workbook_diff(php, workbook([["Sr. No.", "Name"], [1, "b"], [2, "a"]]), any_order=True), [])
+        self.assertEqual(rp.workbook_diff(php, workbook([["Sr. No.", "Name"], [1, "b"], [2, "a"]])), ["sheet 1 (cells)"])
+        self.assertEqual(rp.workbook_diff(php, workbook([["Sr. No.", "Name"], [1, "b"], [2, "X"]]), any_order=True), ["sheet 1 (cells)"])
+        self.assertEqual(rp.workbook_diff(php, workbook([["Sr. No.", "Name"], [1, "a"]]), any_order=True), ["sheet 1 (number of rows)"])
+
+    def test_a_csv_file_is_compared_by_its_cells(self):
+        csv = lambda text: (200, text.encode(), "text/csv; charset=utf-8")
+        self.assertEqual(rp.compare(csv("a,b\n1,x \n"), csv("a,b\n1,x\n")), ("csv", ["csv (cells)"]))
+        self.assertEqual(rp.compare(csv("a,b\n1,x\n2,y\n"), csv("a,b\n2,y\n1,x\n")), ("csv", ["csv (order of rows)"]))
+        self.assertEqual(rp.compare(csv("a,b\n1,x\n2,y\n"), csv("a,b\n2,y\n1,x\n"), any_order=True)[0], "equal 200")
+        self.assertEqual(rp.compare(csv("a\r\n\"1\"\r\n"), csv("a\n1\n"))[0], "equal 200")
+
+    def test_a_trimmed_column_ignores_trailing_spaces_in_that_column_only(self):
+        csv = lambda text: (200, text.encode(), "text/csv")
+        self.assertEqual(rp.compare(csv("Code,Name\nA ,x\n"), csv("Code,Name\nA,x\n"), trimmed={"Code"})[0], "equal 200")
+        self.assertEqual(rp.compare(csv("Code,Name\nA,x \n"), csv("Code,Name\nA,x\n"), trimmed={"Code"})[0], "csv")
+
+    def test_topic_columns_that_differ_by_a_trailing_space_are_added_together(self):
+        csv = lambda text: (200, text.encode(), "text/csv")
+        one = csv("Name,Mixed Score,Mixed Max\na,5,9\n")
+        two = csv("Name,Mixed Score,Mixed Max,Mixed  Score,Mixed  Max\na,2,4,3,5\n")
+        self.assertEqual(rp.compare(one, two, merged=True)[0], "equal 200")
+        self.assertEqual(rp.compare(one, two)[0], "csv")
+        self.assertEqual(rp.compare(one, csv("Name,Mixed Score,Mixed Max,Mixed  Score,Mixed  Max\na,2,4,3,6\n"), merged=True)[0], "csv")
+
+    def test_a_fatal_error_of_php_is_named_as_php_failing(self):
+        php = (200, b"<br />\n<b>Fatal error</b>:  Allowed memory size", "application/json")
+        self.assertEqual(rp.compare(php, (200, b"%PDF-1", "application/pdf")), (rp.PHP_FAILS, []))
+
+    def test_every_any_order_file_and_query_exception_is_a_catalog_route(self):
+        known = set(rp.routes(rp.ROOT / "docs/specs/initial-build/operations.csv", None))
+        self.assertEqual((set(rp.FILE_ANY_ORDER) | set(rp.NOT_COMPARED_QUERY) | set(rp.TRIMMED_COLUMNS) | rp.MERGED_TOPIC_COLUMNS) - known, set())
 
     def test_names_equal_without_case_accents_and_trailing_spaces_tie(self):
         self.assertEqual(rp._name_key({"name": "\u00c5li "}), rp._name_key({"name": "ali"}))
+
+
+class Queries(unittest.TestCase):
+    def test_required_parameters_are_always_sent_with_each_value(self):
+        strings, unknown = rp.query_variants([("format", True)], {})
+        self.assertEqual((strings, unknown), (["format=xlsx", "format=pdf"], []))
+
+    def test_each_optional_parameter_alone_then_all_together(self):
+        strings, _ = rp.query_variants([("gender", False), ("months", False)], {})
+        self.assertEqual(strings, ["gender=1", "gender=2", "months=3", "months=12", "gender=1&months=3"])
+
+    def test_a_pair_is_sent_together_and_only_when_both_are_asked(self):
+        self.assertEqual(rp.query_variants([("from", False), ("to", False)], {})[0][0], "from=09-2026&to=11-2026")
+        self.assertEqual(rp.query_variants([("from", False)], {}), ([], ["from"]))
+
+    def test_a_value_of_the_copy_is_escaped_and_an_unknown_name_is_reported(self):
+        self.assertEqual(rp.query_variants([("q", False), ("kinds", False)], {"q": "a b"}), (["q=a+b"], ["kinds"]))
+
+    def test_the_spec_is_read_in_both_forms(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as f:
+            f.write("paths:\n  /a/{id}:\n    get:\n      parameters:\n        - {name: id, in: path}\n        - {name: format, in: query, required: true}\n"
+                    "        - name: q\n          in: query\n    post:\n      parameters:\n        - {name: x, in: query}\n")
+            f.flush()
+            self.assertEqual(rp.query_parameters([f.name]), {"/a/{id}": [("format", True), ("q", False)]})
 
 
 class Paths(unittest.TestCase):

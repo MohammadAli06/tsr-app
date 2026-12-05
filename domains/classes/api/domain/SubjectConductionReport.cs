@@ -142,11 +142,11 @@ internal static class SubjectConductionReport
         await db.ListAsync(
             $"""
                 select c.code::text as "ClassCode", cl.name::text as "Level", t.name::text as "Teacher", s.conducted_on as "ConductedOn",
-                       case when s.arabic_conducted in ('1', 'Y') then coalesce(nullif(s.arabic_topic, ''), 'Conducted')::text else '' end as "Arabic",
-                       case when s.aqaed_conducted in ('1', 'Y') then coalesce(nullif(s.aqaed_topic, ''), 'Conducted')::text else '' end as "Aqaed",
-                       case when s.ahkam_conducted in ('1', 'Y') then coalesce(nullif(s.ahkam_topic, ''), 'Conducted')::text else '' end as "Ahkam",
-                       case when s.akhlaq_conducted in ('1', 'Y') then coalesce(nullif(s.akhlaq_topic, ''), 'Conducted')::text else '' end as "Akhlaq",
-                       case when s.other_conducted in ('1', 'Y') then coalesce(nullif(s.other_topic, ''), 'Conducted')::text else '' end as "Other"
+                       case when s.arabic_conducted in ('1', 'Y') then coalesce(case when rtrim(s.arabic_topic::text) <> '' then s.arabic_topic::text end, 'Conducted')::text else '' end as "Arabic",
+                       case when s.aqaed_conducted in ('1', 'Y') then coalesce(case when rtrim(s.aqaed_topic::text) <> '' then s.aqaed_topic::text end, 'Conducted')::text else '' end as "Aqaed",
+                       case when s.ahkam_conducted in ('1', 'Y') then coalesce(case when rtrim(s.ahkam_topic::text) <> '' then s.ahkam_topic::text end, 'Conducted')::text else '' end as "Ahkam",
+                       case when s.akhlaq_conducted in ('1', 'Y') then coalesce(case when rtrim(s.akhlaq_topic::text) <> '' then s.akhlaq_topic::text end, 'Conducted')::text else '' end as "Akhlaq",
+                       case when s.other_conducted in ('1', 'Y') then coalesce(case when rtrim(s.other_topic::text) <> '' then s.other_topic::text end, 'Conducted')::text else '' end as "Other"
                 from classes.class_sessions s
                 join classes.classes c on c.id = s.class_id
                 join classes.class_levels cl on cl.id = c.class_level_id

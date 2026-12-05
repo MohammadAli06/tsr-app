@@ -73,12 +73,43 @@ The 14 that were open:
 What "equal" rests on: the rules the tool applies are listed in every report (ties, files, values only this API has, routes
 not compared), each with its reason. A reader who doubts one can remove it from `read_parity.py` and run again.
 
+## Fourth run, 5 Dec 2026: query parameters and files
+
+The same 132 GET routes, now also with the query parameters each route's `api.yaml` names (each optional one alone, then all
+together; a required one always): 690 real paths for the 13 members, 8,970 request pairs. A workbook and a CSV file are now
+compared cell by cell. **No status code differs and 132 of 132 routes are equal**, under the rules below.
+(131 in the full run, report `report-20261205T100459Z`; the last one after its rule, `report-20261205T101212Z`.)
+
+The first run with query parameters had 15 routes that differed. What they were:
+
+| Cause | Routes | What was done |
+|---|---|---|
+| **A topic that is only spaces: a real gap.** MariaDB's `NULLIF(topic, '')` sees it as empty, so PHP shows `Conducted`; this API showed a blank (269 such akhlaq topics, 169 ahkam, 70 other, 34 aqaed, 4 arabic) | `/reports/subject-conduction` and its download, `/reports/this-week/{class}` | Fixed: a topic whose `rtrim` is empty is `Conducted`; any other topic is unchanged |
+| **The TSR score one point off on a rounding boundary: a real gap.** MariaDB keeps 9 decimals inside one nested expression (`(12/12 + 13/14 + 7/11)/3` is `0.85497835`, checked on MariaDB); this API rounded each part to 4 first (`0.855`, so 86 for 85) | `/reports/students` and its download | Fixed in `StudentRules.Of` |
+| **A topic with and without a trailing space: a real gap.** One group to MariaDB, two here, so a class's maximum was split | `/reports/mcq-summary/download-all` | Fixed: grouped by `rtrim`, shown as the first quiz's spelling. PHP's own file changes between two identical requests (35 or 37 columns), so the tool adds such columns together before comparing |
+| **A number written as text.** PHP's leaderboard workbook holds the recitation total as text | `/reports/quran-leaderboard/download` | Fixed: text here too |
+| **MCQ codes that end in a space** (7 cells) | `/reports/mcq-adherence/download-all` | Not a gap: the data load removes those spaces on purpose (third run). The tool compares that column without them |
+| **PHP fails.** Its PDF maker (dompdf) runs out of memory at 256 MB on the large reports: a fatal error with status 200 (37 requests) | the PDF of `/admin/donors/download`, `/reports/registrations/allocated/download`, `/reports/students/download`, `/reports/subject-conduction/download` | A defect of PHP on this data, not of this API, which returns the PDF. Counted apart in the report. Whether production has the same limit is not checked |
+| **Ties**, as on the screens: the same rows, in another order among rows PHP's sort key leaves equal | eight downloads (`FILE_ANY_ORDER` in `read_parity.py`, each with its key) | Tool rule: those files' rows are compared in any order, without the serial number. The order itself is compared on the screen's route |
+| **2 and 2.0** | several workbooks | One number: the tool compares whole numbers by value. A number kept as text is still a difference |
+| **The setup** | `/search` with a query (PHP's search engine is not part of this setup: every kind is "unavailable"), `/admin/access-log/download` (each side logs its own requests) | Compared without their query parameters only |
+
+A general finding behind three of these: MariaDB compares text ignoring trailing spaces, so `= ''`, `NULLIF`, `GROUP BY` and
+joins treat `'x '` as `'x'`. The columns of the real data that hold a spaces-only value are the five session topics,
+`non_conduction_reason`, `class_students.removed_reason` and `class_registrations.profession`; no other query of this API tests
+those for emptiness.
+
+Checks after the fixes: `dotnet build TsrApp.slnx` clean; `dotnet test domains/classes/api/tests` 684 pass; `dotnet test db/tests`
+1,935 pass; `tools/classes-contract.sh test` and `tools/contract-reports2.sh test` on lane 1: no failed file; the tool's own
+tests: 39 pass.
+
 ## Not covered yet
 
 - Four routes that need a live code or a fixed slug (named in the report), and callers chosen for the path: the paths are random rows, so most answers are a refusal, equal on both sides.
 - The POST routes that only read (search, the geo lookups).
 - More members per role, and members chosen for irregular data (no class, many classes, a child, a deleted account).
-- Query parameters: routes that need one answer 422 on both sides, which proves only the refusal.
+- Search with a query: PHP's search engine is not part of this setup. The values tried for a query parameter are few (two ranges of dates, two genders, one class, one level) and the same for every member.
+- A PDF is compared by its status and kind of content only, and where PHP fails there is nothing to compare with.
 
 ## It passes when
 

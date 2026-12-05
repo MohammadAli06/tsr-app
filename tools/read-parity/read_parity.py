@@ -41,11 +41,55 @@ NOT_COMPARED = {
     "/me/guides/{slug}": "the slugs are fixed names in code, not rows of the copy",
     "/release-notes": "each side reads its own release catalog file, not the database",
 }
-# Routes that answer with a file: the status and the kind of content are compared, the bytes are not.
-FILES = {
-    "/mcq/manage/{quiz_id}/sheet": "a PDF, drawn by another engine on each side",
-    "/reports/conduction/download-all": "a workbook; the export parity tool compares these cell by cell on synthetic data",
-    "/reports/mcq-adherence/download-all": "a workbook; the export parity tool compares these cell by cell on synthetic data",
+# Routes whose answer to a real query cannot be equal in this setup: only their answers without a query are compared.
+NOT_COMPARED_QUERY = {
+    "/admin/access-log/download": "each side records its own requests, and the replay itself adds rows",
+    "/search": "PHP's search engine is not part of this setup: PHP answers every kind as unavailable",
+}
+# Files whose rows PHP sorts by a key that leaves ties, with no second key (the lists of TIES, as files): their rows are
+# compared in any order and without the serial number, which follows the order. The order itself is compared on the screen's
+# route, where the tie rule knows the key.
+FILE_ANY_ORDER = {
+    "/admin/donors/download": "the name, as /admin/donors",
+    "/reports/conduction/download": "gender, level and class number, as /reports/conduction",
+    "/reports/conduction/download-all": "gender, level and class number, as /reports/conduction",
+    "/reports/tsr/download": "the percent or the last day held, as /reports/tsr",
+    "/reports/registrations/download": "the day of registration, as /reports/registrations",
+    "/reports/registrations/allocated/download": "PHP's ORDER BY MAX(created_at) DESC alone",
+    "/reports/students/download": "the score, the name and the token: a member in two classes with one score ties",
+    "/reports/quran-leaderboard/download": "the rank, as /reports/quran-leaderboard",
+}
+SERIAL_COLUMN = "Sr. No."
+# Columns whose trailing spaces the data load removed on purpose (tools/data-load/sql/70-assessment.sql: MariaDB joins the MCQ
+# codes ignoring them, PostgreSQL does not): compared without trailing spaces.
+TRIMMED_COLUMNS = {"/reports/mcq-adherence/download-all": {"MCQ Code"}}
+# Files with a pair of columns per topic, where two topics that differ only by a trailing space are one group to MariaDB and
+# PHP shows whichever spelling the database read first: PHP's own file changes between two identical requests (seen 5 Dec
+# 2026: 35 and 37 columns). Such columns are added together before the files are compared.
+MERGED_TOPIC_COLUMNS = {"/reports/mcq-summary/download-all"}
+# Query parameters: the values tried for one parameter, or for a group that belongs together. A value of the wrong form for a
+# route (a month where it wants a day) is refused by both sides, which is compared too.
+QUERY_POOLS = {
+    ("from", "to"): [("09-2026", "11-2026"), ("2026-09-01", "2026-11-30"), ("01-2025", "03-2025"), ("2025-01-01", "2025-03-31")],
+    ("year", "week"): [("2026", "45"), ("2025", "10")],
+    ("page", "pageSize"): [("2", "5")],
+    ("start_date", "end_date"): [("2026-09-01", "2026-11-30")],
+    ("gender",): [("1",), ("2",)],
+    ("level",): [("SALMAN",), ("MK",)],
+    ("months",): [("3",), ("12",)],
+    ("minimum",): [("5",)],
+    ("format",): [("xlsx",), ("pdf",)],
+    ("date",): [("2026-11-15",), ("2026-12-01",)],
+    ("limit",): [("5",)],
+}
+# Query parameters whose value is a row of the copy (one value each, kept in memory).
+QUERY_SQL = {
+    "q": "select lower(left(name, 3)) from users where token > 0 and char_length(name) >= 3 order by md5(concat(id, 'read-parity')) limit 1",
+    "classId": "select id from classes where status = 'A' order by md5(concat(id, 'read-parity')) limit 1",
+    "class": "select code from classes where status = 'A' order by md5(concat(id, 'read-parity')) limit 1",
+    "classIds": "select group_concat(id) from (select id from classes where status = 'A' order by md5(concat(id, 'read-parity')) limit 2) x",
+    "topic": "select topic from spot_quizzes where topic is not null and topic <> '' order by md5(concat(id, 'read-parity')) limit 1",
+    "token": "select token from users where token > 0 order by md5(concat(id, 'read-parity')) limit 1",
 }
 # Keys that hold the time of the answer, and the hash of the permission list (it follows the list, which is compared itself).
 IGNORED_KEYS = {"issued_at", "revision"}
@@ -274,14 +318,179 @@ def _aligned(a: list, b: list) -> tuple[list, list]:
     return a, b
 
 
-def compare(php: tuple[int, bytes, str], new: tuple[int, bytes, str], ties: dict | None = None, file: bool = False) -> tuple[str, list[str]]:
+def query_parameters(spec_files=None) -> dict[str, list[tuple[str, bool]]]:
+    """GET route template -> its query parameters (name, required), read from the domains' api.yaml files."""
+    found: dict[str, list[tuple[str, bool]]] = {}
+    for file in spec_files if spec_files is not None else sorted(ROOT.glob("domains/*/spec/api.yaml")):
+        path = method = name = None
+        for line in pathlib.Path(file).read_text().splitlines():
+            if m := re.match(r"^  (/[^:]*):\s*$", line):
+                path, method = m.group(1), None
+            elif m := re.match(r"^    (get|post|put|delete|patch):", line):
+                method = m.group(1)
+            elif path and method in ("get", None):
+                if m := re.search(r"name:\s*([\w\[\]-]+)", line):
+                    name = m.group(1)
+                if "in: query" in line and name:
+                    required = "required: true" in line
+                    if (name, required) not in found.setdefault(path, []):
+                        found[path].append((name, required))
+    return found
+
+
+def query_variants(parameters: list[tuple[str, bool]], data: dict[str, str]) -> tuple[list[str], list[str]]:
+    """The query strings tried for a route, and the parameter names nothing is known for.
+
+    Every required parameter is always sent (each of its values in turn). Then: nothing more, each optional parameter alone
+    with each of its values, and all optional parameters together.
+    """
+    names = [n for n, _ in parameters]
+    required = {n for n, r in parameters if r}
+    groups: list[tuple[tuple[str, ...], list[tuple[str, ...]]]] = []
+    for group, values in QUERY_POOLS.items():
+        if all(n in names for n in group):
+            groups.append((group, values))
+    for name in names:
+        if name in data and data[name]:
+            groups.append(((name,), [(data[name],)]))
+    known = {n for group, _ in groups for n in group}
+    bases: list[dict[str, str]] = [{}]
+    for group, values in groups:
+        if required & set(group):
+            bases = [{**base, **dict(zip(group, v))} for base in bases for v in values]
+    optional = [(g, v) for g, v in groups if not required & set(g)]
+    variants: list[dict[str, str]] = []
+    for base in bases:
+        variants.append(base)
+        variants += [{**base, **dict(zip(g, v))} for g, values in optional for v in values]
+        if len(optional) > 1:
+            everything = dict(base)
+            for g, values in optional:
+                everything.update(zip(g, values[0]))
+            variants.append(everything)
+    strings = [urllib.parse.urlencode(v) for v in variants if v]
+    return list(dict.fromkeys(strings)), sorted(set(names) - known)
+
+
+def _number(cell):
+    """A whole number is one value however the file wrote it (2 or 2.0); a number kept as text stays text."""
+    return int(cell) if isinstance(cell, float) and cell.is_integer() else cell
+
+
+def _trimmed_rows(sheet) -> list[tuple]:
+    rows = []
+    for row in sheet.iter_rows(values_only=True):
+        cells = [_number(c) for c in row]
+        while cells and cells[-1] in (None, ""):
+            cells.pop()
+        rows.append(tuple(cells))
+    while rows and not rows[-1]:
+        rows.pop()
+    return rows
+
+
+def _without_serial(rows: list[tuple]) -> list[tuple]:
+    """The rows without the serial-number column, from the header row that names it."""
+    for n, row in enumerate(rows):
+        if SERIAL_COLUMN in row:
+            i = row.index(SERIAL_COLUMN)
+            return rows[:n] + [r[:i] + r[i + 1:] for r in rows[n:]]
+    return rows
+
+
+def rows_diff(rows_a: list[tuple], rows_b: list[tuple], what: str, any_order: bool = False) -> list[str]:
+    """How two tables differ: the number of rows, the cells, or only the order of the rows. With any_order the order is not compared."""
+    if any_order:
+        rows_a, rows_b = _without_serial(rows_a), _without_serial(rows_b)
+    if rows_a == rows_b:
+        return []
+    if len(rows_a) != len(rows_b):
+        return [f"{what} (number of rows)"]
+    if sorted(map(repr, rows_a)) == sorted(map(repr, rows_b)):
+        return [] if any_order else [f"{what} (order of rows)"]
+    return [f"{what} (cells)"]
+
+
+def _trimmed_columns(rows: list[tuple], names: set[str]) -> list[tuple]:
+    """The rows with the named columns of the first row (the header) stripped of trailing spaces."""
+    at = {i for i, name in enumerate(rows[0]) if name in names} if rows else set()
+    return [tuple(c.rstrip(" ") if i in at and isinstance(c, str) else c for i, c in enumerate(r)) for r in rows]
+
+
+def _merged_topic_columns(rows: list[tuple]) -> list[tuple]:
+    """The rows with the columns whose titles differ only by spaces before " Score" or " Max" added into one column."""
+    if not rows:
+        return rows
+    titles = [re.sub(r"\s+(Score|Max)$", r" \1", h) for h in rows[0]]
+    first = {t: titles.index(t) for t in titles}
+    merged = [tuple(dict.fromkeys(titles))]
+    for row in rows[1:]:
+        cells: dict[int, str] = {}
+        for i, cell in enumerate(row):
+            at = first[titles[i]] if i < len(titles) else i
+            cells[at] = str(int(cells[at]) + int(cell)) if at in cells and cells[at].isdigit() and cell.isdigit() else cells.get(at, cell)
+        merged.append(tuple(cells.values()))
+    return merged
+
+
+def csv_diff(a: bytes, b: bytes, any_order: bool = False, trimmed: set[str] | None = None, merged: bool = False) -> list[str]:
+    import csv
+    import io
+    tables = [[tuple(r) for r in csv.reader(io.StringIO(x.decode("utf-8-sig", "replace")))] for x in (a, b)]
+    if trimmed:
+        tables = [_trimmed_columns(t, trimmed) for t in tables]
+    if merged:
+        tables = [_merged_topic_columns(t) for t in tables]
+    return rows_diff(tables[0], tables[1], "csv", any_order)
+
+
+def workbook_diff(a: bytes, b: bytes, any_order: bool = False) -> list[str]:
+    """Where two workbooks differ: the sheet names, a sheet's number of rows, its cells, or only the order of its rows. No cell value."""
+    import io
+
+    import openpyxl
+    books = [openpyxl.load_workbook(io.BytesIO(x), read_only=True, data_only=True) for x in (a, b)]
+    if books[0].sheetnames != books[1].sheetnames:
+        return ["workbook (sheet names)"]
+    found = []
+    for i, name in enumerate(books[0].sheetnames, 1):
+        found += rows_diff(_trimmed_rows(books[0][name]), _trimmed_rows(books[1][name]), f"sheet {i}", any_order)
+    return found
+
+
+def _kind(content_type: str) -> str:
+    return content_type.split(";")[0].strip().lower()
+
+
+PHP_FAILS = "PHP fails (fatal error)"
+
+
+def compare(php: tuple[int, bytes, str], new: tuple[int, bytes, str], ties: dict | None = None, any_order: bool = False,
+            trimmed: set[str] | None = None, merged: bool = False) -> tuple[str, list[str]]:
+    """Status first. Then JSON by key path, a workbook or a CSV file cell by cell, and any other file (a PDF) by its kind of content only."""
+    if b"<b>Fatal error</b>" in php[1][:300]:
+        return PHP_FAILS, []
     if php[0] != new[0]:
         return f"status {php[0]} / {new[0]}", []
-    if file and php[0] == 200:
-        kinds = [side[2].split(";")[0].strip().lower() for side in (php, new)]
-        return (f"equal {php[0]}" if kinds[0] == kinds[1] else "content type"), []
     if php[1] == new[1]:
         return f"equal {php[0]}", []
+    kinds = _kind(php[2]), _kind(new[2])
+    if php[0] == 200 and "json" not in kinds[0] and "json" not in kinds[1]:
+        if kinds[0] != kinds[1]:
+            return "content type", []
+        if "spreadsheet" in kinds[0]:
+            try:
+                sheets = workbook_diff(php[1], new[1], any_order)
+            except ImportError:
+                return f"equal {php[0]}", ["(workbooks not compared: run with --with openpyxl)"]
+            except Exception:  # a file openpyxl cannot read is itself a finding
+                return "workbook unreadable", []
+            return (f"equal {php[0]}" if not sheets else "workbook"), sheets
+        if "pdf" in kinds[0]:
+            return f"equal {php[0]}", []
+        if "csv" in kinds[0]:
+            lines = csv_diff(php[1], new[1], any_order, trimmed, merged)
+            return (f"equal {php[0]}" if not lines else "csv"), lines
     try:
         a, b = json.loads(php[1]), json.loads(new[1])
     except ValueError:
@@ -297,6 +506,7 @@ def main() -> int:
     ap.add_argument("--routes", type=pathlib.Path, default=ROOT / "docs/specs/initial-build/operations.csv")
     ap.add_argument("--only", help="only routes whose path holds this text")
     ap.add_argument("--per-route", type=int, default=3, help="real paths tried for each route that has a path parameter")
+    ap.add_argument("--no-query", action="store_true", help="do not try query parameters")
     ap.add_argument("--out", type=pathlib.Path, default=ROOT / "build/read-parity")
     ap.add_argument("--php", default="http://127.0.0.1:18092")
     ap.add_argument("--new", default="http://127.0.0.1:8088")
@@ -309,7 +519,16 @@ def main() -> int:
     if not members or not paths:
         raise SystemExit("read-parity: no members or no routes to replay")
 
-    real_paths = {path: concrete_paths(path, args.per_route) for path in paths}
+    asked = query_parameters()
+    data = {name: (rows[0][0] if (rows := _copy_rows(sql)) and rows[0] else "") for name, sql in QUERY_SQL.items()}
+    real_paths, untried = {}, {}
+    for path in paths:
+        plain = concrete_paths(path, args.per_route)
+        skip_query = args.no_query or path in NOT_COMPARED_QUERY
+        strings, unknown = query_variants(asked.get(path, []), data) if not skip_query else ([], [])
+        if unknown:
+            untried[path] = unknown
+        real_paths[path] = plain + [f"{p}?{q}" for p in plain[:2] for q in strings]
     outcome: dict[str, Counter] = defaultdict(Counter)
     where: dict[str, Counter] = defaultdict(Counter)
     by_role: dict[int, Counter] = defaultdict(Counter)
@@ -317,9 +536,10 @@ def main() -> int:
         tokens = php.token(email), new.token(email)
         for path in paths:
             for real in real_paths[path]:
-                kind, differing = compare(php.get(real, tokens[0]), new.get(real, tokens[1]), TIES.get(path), path in FILES)
+                kind, differing = compare(php.get(real, tokens[0]), new.get(real, tokens[1]), TIES.get(path), path in FILE_ANY_ORDER, TRIMMED_COLUMNS.get(path),
+                                         path in MERGED_TOPIC_COLUMNS)
                 outcome[path][kind] += 1
-                by_role[role]["equal" if kind.startswith("equal") else "different"] += 1
+                by_role[role]["equal" if kind.startswith("equal") else "PHP fails" if kind == PHP_FAILS else "different"] += 1
                 for d in differing:
                     where[path][d] += 1
         print(f"member {n} of {len(members)} done", file=sys.stderr)
@@ -327,7 +547,7 @@ def main() -> int:
     requests = sum(len(v) for v in real_paths.values())
     lines = [f"== Read parity: {len(paths)} GET routes ({requests} paths) x {len(members)} members ({len(Counter(r for r, _ in members))} roles). Counts and key paths only."]
     empty = [p for p in paths if not real_paths[p]]
-    same = [p for p in paths if outcome[p] and all(k.startswith("equal") for k in outcome[p])]
+    same = [p for p in paths if outcome[p] and all(k.startswith("equal") or k == PHP_FAILS for k in outcome[p])]
     lines.append(f"routes equal for every member: {len(same)} of {len(paths)}")
     lines.append("")
     lines.append("== Routes with a difference (members per outcome; then the key paths that differ and for how many members)")
@@ -343,8 +563,25 @@ def main() -> int:
     lines.append("== Lists where rows that tie on PHP's sort key are compared in any order (PHP gives them no order)")
     lines += [f"{p}  " + ", ".join(sorted(TIES[p])) for p in sorted(TIES) if p in paths]
     lines.append("")
-    lines.append("== Files: the status and the kind of content are compared, not the bytes")
-    lines += [f"{p}  {why}" for p, why in sorted(FILES.items()) if p in paths]
+    lines.append("== Files: a workbook or a CSV file is compared cell by cell (2 and 2.0 are one number); a PDF by its status and kind of content only (each side draws its own)")
+    lines.append("")
+    lines.append("== Files whose rows are compared in any order, without the serial number (PHP's sort key leaves ties; the key)")
+    lines += [f"{p}  {why}" for p, why in sorted(FILE_ANY_ORDER.items()) if p in paths]
+    lines.append("")
+    lines.append("== File columns compared without trailing spaces (the data load removes them on purpose)")
+    lines += [f"{p}  " + ", ".join(sorted(names)) for p, names in sorted(TRIMMED_COLUMNS.items()) if p in paths]
+    lines.append("")
+    lines.append("== Files whose topic columns that differ only by a trailing space are added together (PHP's own file changes between requests)")
+    lines += sorted(p for p in MERGED_TOPIC_COLUMNS if p in paths)
+    lines.append("")
+    lines.append("== Requests PHP itself fails with a fatal error, which this API answers (requests)")
+    lines += [f"{p}  {outcome[p][PHP_FAILS]}" for p in paths if outcome[p][PHP_FAILS]]
+    lines.append("")
+    lines.append("== Routes compared without their query parameters only (the reason)")
+    lines += [f"{p}  {why}" for p, why in sorted(NOT_COMPARED_QUERY.items()) if p in paths]
+    lines.append("")
+    lines.append("== Query parameters of the spec that were not tried (no value known)")
+    lines += [f"{p}  " + ", ".join(names) for p, names in sorted(untried.items())]
     lines.append("")
     lines.append("== Routes with no row in the copy to make a path from")
     lines += empty
@@ -352,9 +589,9 @@ def main() -> int:
     lines.append("== Not compared (the reason)")
     lines += [f"{p}  {why}" for p, why in sorted(NOT_COMPARED.items())]
     lines.append("")
-    lines.append("== By role id: request pairs equal / different")
+    lines.append("== By role id: request pairs equal / different / failed by PHP")
     for role in sorted(by_role):
-        lines.append(f"role {role}: {by_role[role]['equal']} / {by_role[role]['different']}")
+        lines.append(f"role {role}: {by_role[role]['equal']} / {by_role[role]['different']} / {by_role[role]['PHP fails']}")
     lines.append("")
     lines.append("== Equal routes (members per status)")
     lines += [f"{p}  " + ", ".join(f"{k[6:]}: {v}" for k, v in sorted(outcome[p].items())) for p in same]

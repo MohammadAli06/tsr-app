@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -11,7 +12,7 @@ namespace Tsr.Classes.Api.Features.ReportQuranLeaderboardDownload;
 
 // Slice: GET /reports/quran-leaderboard/download?format=xlsx|pdf&gender&from&to&level&minimum -> every ranked row (not only the top 100) as a file: Rank, Name, Token, Class, Recitation. Contract: spec/api.yaml.
 // PHP: routes/reports.php route_reports_quran_leaderboard_download (:1649). Order as PHP: format (422, before the sign-in), sign-in, quran-leaderboard:read for the gender (403), dates (422), level (422), then the same rows as the screen
-// (domain/QuranLeaderboard.cs, no limit; at most 50000). No 404: no row is a file with headers only. Numbers stay numbers. Title "Quran recitation leaderboard: Gents|Ladies, <from> to <to>", file "Quran-leaderboard-Gents|Ladies-<from>-to-<to>.<format>". Writes nothing.
+// (domain/QuranLeaderboard.cs, no limit; at most 50000). No 404: no row is a file with headers only. Rank and Token stay numbers; Recitation is text, as PHP writes its SUM (a string from the driver). Title "Quran recitation leaderboard: Gents|Ladies, <from> to <to>", file "Quran-leaderboard-Gents|Ladies-<from>-to-<to>.<format>". Writes nothing.
 
 internal static class ReportQuranLeaderboardDownloadSlice
 {
@@ -43,7 +44,7 @@ internal static class ReportQuranLeaderboardDownloadSlice
             return refusal;
         }
 
-        IReadOnlyList<IReadOnlyList<object?>> rows = [.. report!.Rows.Select(r => (IReadOnlyList<object?>)[r.Rank, r.Name ?? string.Empty, r.Token, r.Class, r.Total])];
+        IReadOnlyList<IReadOnlyList<object?>> rows = [.. report!.Rows.Select(r => (IReadOnlyList<object?>)[r.Rank, r.Name ?? string.Empty, r.Token, r.Class, r.Total.ToString(CultureInfo.InvariantCulture)])];
         var gender = report.Gender == 2 ? "Ladies" : "Gents";
         var period = report.From + " to " + report.To;
         return await export.DownloadAsync(format, $"Quran recitation leaderboard: {gender}, {period}", [new ReportSection(period, Headers, rows)], $"Quran-leaderboard-{gender}-{report.From}-to-{report.To}", ct);
