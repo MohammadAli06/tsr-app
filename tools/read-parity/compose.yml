@@ -1,0 +1,95 @@
+# Check 3 of the cut-over (docs/specs/cutover/plan.md): the PHP mobile API answering from a COPY of the real database, so its
+# answers can be compared with this repository's API on the dev stack. LOCAL ONLY. THE COPY HOLDS REAL MEMBER DATA.
+# - The database is `tsr_readparity` on tsr-account's MariaDB server, reached as a user granted that database and nothing else.
+#   tsr-account's own database and containers are not read, changed or restarted by this file.
+# - The api is not on tsr-account's network (only the relay is), so it cannot reach the notifier: nothing is sent to anyone.
+# - No secret is in this file: the copy's password comes from build/read-parity/real.env (gitignored), given with --env-file.
+# - The code is the tsr-account checkout, mounted read-only. The quiz state is a copy of PHP's state folder in a volume.
+# Ports: the API on 127.0.0.1:18092, the Auth emulator on 127.0.0.1:19198.
+name: tsr-readparity
+
+services:
+  firebase-emulator:
+    image: node:22-alpine
+    command: ["npx", "--yes", "firebase-tools@15.34.2", "emulators:start", "--only", "auth", "--project", "demo-readparity", "--config", "/cfg/firebase.json"]
+    ports:
+      - "127.0.0.1:19198:9099"
+    volumes:
+      - ${TSR_ACCOUNT_DIR:-${HOME}/Projects/tsr-account}/tools/auth-emulator:/cfg:ro
+      - emulator_cache:/root/.npm
+    networks: [readparity]
+    healthcheck:
+      # Alpine has no curl and BusyBox wget has no --spider; node's fetch is there.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9099/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  # The only door to tsr-account's network: a TCP relay to its MariaDB server, and to nothing else.
+  mysql-relay:
+    image: node:22-alpine
+    command: ["node", "-e", "const n=require('net');n.createServer(c=>{const s=n.connect(3306,'tsr_mysql');c.pipe(s).pipe(c);c.on('error',()=>s.destroy());s.on('error',()=>c.destroy());}).listen(3306)"]
+    networks: [readparity, tsr-account]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(3306,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot: copies PHP's state folder (the quiz competition's JSON files) into a volume, so PHP's writes never reach the original.
+  state-copy:
+    image: node:22-alpine
+    restart: "no"
+    command: ["sh", "-c", "rm -rf /state/* && cp -a /src/. /state/ && chmod -R a+rwX /state"]
+    volumes:
+      - ${TSR_ACCOUNT_DIR:-${HOME}/Projects/tsr-account}/state:/src:ro
+      - state:/state
+    network_mode: none
+
+  api:
+    image: tsr-parity/php-api:local
+    command: ["sh", "-c", "a2dissite 000-default && a2ensite mobileapi && exec apache2-foreground"]
+    ports:
+      - "127.0.0.1:18092:80"
+    environment:
+      APP_ENV: local
+      MYSQL_HOST: mysql-relay
+      MYSQL_DATABASE: tsr_readparity
+      MYSQL_USER: tsr_readparity
+      MYSQL_PASSWORD: ${READPARITY_DB_PASSWORD:?give --env-file build/read-parity/real.env}
+      TIME_OFFSET: PT5H30M
+      FIREBASE_PROJECT_ID: demo-readparity
+      FIREBASE_AUTH_EMULATOR_HOST: firebase-emulator:9099
+      FIREBASE_SERVICE_ACCOUNT_B64: ""
+    volumes:
+      - ${TSR_ACCOUNT_DIR:-${HOME}/Projects/tsr-account}:/var/www/html:ro
+      - /dev/null:/var/www/html/web/score/log.txt
+      - state:/var/www/html/state
+    tmpfs:
+      - /var/www/html/logs
+      - /var/www/html/cache
+    networks: [readparity]
+    depends_on:
+      mysql-relay:
+        condition: service_healthy
+      firebase-emulator:
+        condition: service_healthy
+      state-copy:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/health') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+networks:
+  readparity:
+  tsr-account:
+    name: tsr-account_default
+    external: true
+
+volumes:
+  emulator_cache:
+  state:
