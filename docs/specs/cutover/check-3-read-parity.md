@@ -103,10 +103,24 @@ Checks after the fixes: `dotnet build TsrApp.slnx` clean; `dotnet test domains/c
 1,935 pass; `tools/classes-contract.sh test` and `tools/contract-reports2.sh test` on lane 1: no failed file; the tool's own
 tests: 39 pass.
 
+## Fifth run, 5 Dec 2026: the POST routes that only read
+
+Of the catalog's 67 POST routes three only read: `/geo/cities`, `/geo/postal` and `/admin/class-access/preview` (its slice
+writes nothing). The other 64 write and are not replayed on real data; check 4 covers them. `/admin/quiz/download` reads a
+sheet but saves the scoreboard, so it is one of the 64. The tool sends each route 13 to 15 bodies (`post_bodies` in
+`read_parity.py`): real lookups, lookups that find nothing, and bodies both sides refuse. 43 requests, 13 members.
+
+| Finding | Where | Outcome |
+|---|---|---|
+| **A country with a trailing space: a real gap.** MariaDB's `=` ignores trailing spaces, so PHP's rule reaches the class; this API's matcher compared the text as stored and left it out (1 class of 59 for one country). The matcher is the one that decides which classes a class admin sees | `/admin/class-access/preview`, and every rule on a city, country or tag | Fixed: `RuleMatcher` ignores trailing spaces, as it already ignored case |
+| The geo lookups | `/geo/cities`, `/geo/postal` | Equal for every body and member (200 and 422) |
+
+After the fix all three routes are equal for the 13 members. Checks: `dotnet build TsrApp.slnx` clean; `dotnet test
+domains/access/api/tests` 151 pass; `tools/access-contract.sh test` on lane 1: no failed file; the tool's own tests: 41 pass.
+
 ## Not covered yet
 
 - Four routes that need a live code or a fixed slug (named in the report), and callers chosen for the path: the paths are random rows, so most answers are a refusal, equal on both sides.
-- The POST routes that only read (search, the geo lookups).
 - More members per role, and members chosen for irregular data (no class, many classes, a child, a deleted account).
 - Search with a query: PHP's search engine is not part of this setup. The values tried for a query parameter are few (two ranges of dates, two genders, one class, one level) and the same for every member.
 - A PDF is compared by its status and kind of content only, and where PHP fails there is nothing to compare with.

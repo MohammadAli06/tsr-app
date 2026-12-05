@@ -55,8 +55,9 @@ internal static class RuleMatcher
         _ => false,
     };
 
+    // MariaDB's "=" ignores trailing spaces (PAD SPACE), and real class rows carry them.
     private static bool Same(string? left, string? right) =>
-        left is not null && right is not null && string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+        left is not null && right is not null && left.AsSpan().TrimEnd(' ').Equals(right.AsSpan().TrimEnd(' '), StringComparison.OrdinalIgnoreCase);
 
     private static bool HasTag(ClassFacts facts, string? tag) => facts.Tags.Any(t => Same(t, tag));
 }
