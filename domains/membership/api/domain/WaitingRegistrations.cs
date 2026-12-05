@@ -58,10 +58,11 @@ internal static class WaitingRegistrations
                        p.city::text as "City", p.country::text as "Country", p.zip::text as "Zip",
                        to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS') as "CreatedAt"
                 from (
-                    select max(id) as id, max(token) as token, max(for_classid) as for_classid, max(status::text collate "geo_ci_ai") as status, max(created_at) as created_at,
-                           max(residence_location::text collate "geo_ci_ai") as residence_location, max(work_location::text collate "geo_ci_ai") as work_location, max(preferred_location::text collate "geo_ci_ai") as preferred_location,
-                           max(class_level::text collate "geo_ci_ai") as class_level, max(class_number::text collate "geo_ci_ai") as class_number, max(birth_year) as birth_year,
-                           max(profession::text collate "geo_ci_ai") as profession, max(islamic_study_years) as islamic_study_years, max(interests::text collate "geo_ci_ai") as interests
+                    select max(id) as id, max(token) as token, max(for_classid) as for_classid, (array_agg(status::text order by rtrim(status::text) collate "geo_ci_ai" desc nulls last, id))[1] as status, max(created_at) as created_at,
+                           -- a text column's greatest value as MariaDB's MAX gives it: compared without case, accents or trailing spaces, the first row among equals
+                           (array_agg(residence_location::text order by rtrim(residence_location::text) collate "geo_ci_ai" desc nulls last, id))[1] as residence_location, (array_agg(work_location::text order by rtrim(work_location::text) collate "geo_ci_ai" desc nulls last, id))[1] as work_location, (array_agg(preferred_location::text order by rtrim(preferred_location::text) collate "geo_ci_ai" desc nulls last, id))[1] as preferred_location,
+                           (array_agg(class_level::text order by rtrim(class_level::text) collate "geo_ci_ai" desc nulls last, id))[1] as class_level, (array_agg(class_number::text order by rtrim(class_number::text) collate "geo_ci_ai" desc nulls last, id))[1] as class_number, max(birth_year) as birth_year,
+                           (array_agg(profession::text order by rtrim(profession::text) collate "geo_ci_ai" desc nulls last, id))[1] as profession, max(islamic_study_years) as islamic_study_years, (array_agg(interests::text order by rtrim(interests::text) collate "geo_ci_ai" desc nulls last, id))[1] as interests
                     from membership.class_registrations
                     group by token
                 ) r

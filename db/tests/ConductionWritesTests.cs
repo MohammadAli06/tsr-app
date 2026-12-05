@@ -79,6 +79,18 @@ public sealed class ConductionWritesTests
     }
 
     [Test]
+    public async Task The_session_read_lists_attendance_by_token_then_row_as_PHP_does_through_its_session_token_index()
+    {
+        Assert.That((await PostAsync(Teacher, Held)).Status, Is.EqualTo(HttpStatusCode.Created));
+        var id = (await TestDatabase.RowAsync("select id from classes.class_sessions"))!["id"];
+
+        var reply = await kit.SendAsync(Teacher, HttpMethod.Get, $"/classes/{ClassId}/conduction/{id}");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(reply.Json!["attendance"]!.AsArray().Select(a => (int)a!["token"]!), Is.EqualTo(new[] { 1, Student, Left }), "PHP has no ORDER BY; MariaDB reads idx_ca_session_token (session_id, token), so token then id");
+    }
+
+    [Test]
     public async Task A_refusal_and_a_repeat_write_no_second_session_and_no_second_event()
     {
         var withTime = Held.Replace("\"duration\"", "\"recordedAt\": \"2026-03-04T08:00:00Z\", \"duration\"", StringComparison.Ordinal);

@@ -54,25 +54,26 @@ internal sealed class ClassScopes(NpgsqlDataSource source) : IClassScopes
     }
 
     // One value per MariaDB utf8mb4_unicode_520_ci value (PHP: select distinct ... order by ... limit 500). The collation is in the database, so the grouping is too.
+    // The spelling shown is the one of the lowest class id, as stored (MariaDB's DISTINCT keeps the first row it reads).
     public async Task<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)> OfferedPlacesAsync(IReadOnlyCollection<int> genders, CancellationToken ct)
     {
         var wanted = genders.ToArray();
         var cities = await source.ListAsync(
             $"""
-                select min(rtrim(city)) as "Value" from classes.classes
+                select (array_agg(city order by id))[1] as "Value" from classes.classes
                 where status = 'A' and coalesce(gender, 0) = any({wanted}) and rtrim(city) <> ''
                 group by rtrim(city) collate "geo_ci_ai"
-                order by rtrim(min(rtrim(city))) collate "geo_ci_ai"
+                order by rtrim((array_agg(city order by id))[1]) collate "geo_ci_ai"
                 limit {MaxOffered}
                 """,
             row => row.Text("Value"),
             ct);
         var countries = await source.ListAsync(
             $"""
-                select min(rtrim(country)) as "Value" from classes.classes
+                select (array_agg(country order by id))[1] as "Value" from classes.classes
                 where status = 'A' and coalesce(gender, 0) = any({wanted}) and rtrim(country) <> ''
                 group by rtrim(country) collate "geo_ci_ai"
-                order by rtrim(min(rtrim(country))) collate "geo_ci_ai"
+                order by rtrim((array_agg(country order by id))[1]) collate "geo_ci_ai"
                 limit {MaxOffered}
                 """,
             row => row.Text("Value"),

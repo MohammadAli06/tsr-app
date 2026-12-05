@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using Npgsql;
 using Tsr.Access.Api;
@@ -75,7 +76,8 @@ internal static class ConductionData
 
     internal sealed record AttendanceItem(int Token, string Name, bool Present, int Recitation, bool Extra);
 
-    internal sealed record Surah(int Id, string Name, string Arabic, int Verses);
+    // PHP names the key "surah" (api_holy_quran_spec), and the app reads it; a member cannot be named as its own type, hence the attribute.
+    internal sealed record Surah(int Id, [property: JsonPropertyName("surah")] string Name, string Arabic, int Verses);
 
     internal sealed record DayCheck(bool AlreadyConducted, bool SameWeek);
 
@@ -215,7 +217,7 @@ internal static class ConductionData
                 from classes.class_attendance ca
                 left join membership.v_members m on m.token = ca.token and ca.extra_student = 0
                 where ca.session_id = {sessionId}
-                order by ca.id
+                order by ca.token, ca.id
                 limit {MaxRows}
                 """,
             row => new AttendanceItem(row.Int("Token"), row.Text("Name"), row.Bool("Present"), row.Int("Recitation"), row.Bool("Extra")),

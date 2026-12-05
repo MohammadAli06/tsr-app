@@ -17,6 +17,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -32,6 +33,7 @@ NOT_COMPARED = {
     "/admin/feedback": "PHP 1.8.0 fails with a fatal error: feedback_admin.php calls api_log_admin_action without loading lib/audit.php",
     "/admin/whatsapp/reminders": "the notifier is not reachable in this setup: both answer 502, and PHP adds curl's error text",
     "/admin/whatsapp/runs": "the notifier is not reachable in this setup: both answer 502, and PHP adds curl's error text",
+    "/admin/whatsapp/runs/{run_id}": "the notifier is not reachable in this setup: both answer 502, and PHP adds curl's error text",
     "/app-version": "each side reads its own release catalog file, not the database",
     "/claims/{code}": "needs a live claim code; the copy holds none",
     "/join/{code}": "the code is a signed link made by the API, not a row of the copy",
@@ -39,8 +41,16 @@ NOT_COMPARED = {
     "/me/guides/{slug}": "the slugs are fixed names in code, not rows of the copy",
     "/release-notes": "each side reads its own release catalog file, not the database",
 }
-# Keys that hold the time of the answer.
-IGNORED_KEYS = {"issued_at"}
+# Routes that answer with a file: the status and the kind of content are compared, the bytes are not.
+FILES = {
+    "/mcq/manage/{quiz_id}/sheet": "a PDF, drawn by another engine on each side",
+    "/reports/conduction/download-all": "a workbook; the export parity tool compares these cell by cell on synthetic data",
+    "/reports/mcq-adherence/download-all": "a workbook; the export parity tool compares these cell by cell on synthetic data",
+}
+# Keys that hold the time of the answer, and the hash of the permission list (it follows the list, which is compared itself).
+IGNORED_KEYS = {"issued_at", "revision"}
+# Values only this API has, by the owner's decision: left out of a list before it is compared.
+NEW_ONLY_VALUES = {"search-report:read:all"}
 
 
 # Where the values of a path parameter come from: one query on the copy per parameter, or per pair that must belong together.
@@ -69,8 +79,15 @@ PARAM_SQL_FOR = {
 
 
 def _class_number(row: dict) -> tuple:
-    digits = "".join(ch for ch in str(row.get("class", ""))[2:] if ch.isdigit())
-    return (row.get("gender"), row.get("level"), int(digits) if digits else 0)
+    """PHP's key: gender, level, cast(substr(class, 3) as unsigned), which reads the leading digits only."""
+    match = re.match(r"\s*(\d+)", str(row.get("class", ""))[2:])
+    return (row.get("gender"), row.get("level"), int(match.group(1)) if match else 0)
+
+
+def _name_key(row: dict) -> str:
+    """A name as MariaDB's collation compares it, nearly: without case, accents or trailing spaces."""
+    name = unicodedata.normalize("NFD", str(row.get("name") or ""))
+    return "".join(ch for ch in name if not unicodedata.combining(ch)).casefold().rstrip()
 
 
 def _by(*fields: str):
@@ -85,6 +102,10 @@ TIES = {
     "/reports/tsr": {"$.attendance.classes": (_by("percent"), False), "$.conduction.classes": (_by("lastConducted"), False),
                      "$.mcq.classes": (_by("lastConducted"), False)},
     "/reports/registrations": {"$.registrants": (_by("registeredOn"), False)},
+    "/admin/donors": {"$.donors": (_name_key, False)},
+    # PHP fills a question's missing option order with shuffle() when the sheet or the offline form is first read, so each side
+    # stored its own random order for the questions that had none.
+    "/mcq/manage/{quiz_id}/offline": {"$.questions[].options": (lambda row: 0, False)},
     "/reports/quran-leaderboard": {"$.students": (_by("rank"), True)},
 }
 
@@ -181,6 +202,13 @@ def concrete_paths(template: str, per_route: int, rows=_copy_rows) -> list[str]:
     return paths
 
 
+def _new_only(x) -> bool:
+    """A list item that names a value only this API has: the value itself, or a row whose name or permission it is."""
+    if isinstance(x, dict):
+        return any(isinstance(x.get(k), str) and x[k] in NEW_ONLY_VALUES for k in ("name", "permission"))
+    return isinstance(x, str) and x in NEW_ONLY_VALUES
+
+
 def _canon(x) -> str:
     return json.dumps(x, sort_keys=True)
 
@@ -215,6 +243,7 @@ def diff_paths(a, b, at: str = "$", ties: dict | None = None) -> list[str]:
             found += diff_paths(a[k], b[k], f"{at}.{k}", ties)
         return found
     if isinstance(a, list):
+        b = [x for x in b if not _new_only(x)]
         if len(a) != len(b):
             return [f"{at}[] (length)"]
         if ties and at in ties:
@@ -226,7 +255,7 @@ def diff_paths(a, b, at: str = "$", ties: dict | None = None) -> list[str]:
         if a2 is not a:
             found.append(f"{at}[] (order)")
         for x, y in zip(a2, b2):
-            found += diff_paths(x, y, f"{at}[]")
+            found += diff_paths(x, y, f"{at}[]", ties)
         return found
     return [] if a == b else [at]
 
@@ -245,9 +274,12 @@ def _aligned(a: list, b: list) -> tuple[list, list]:
     return a, b
 
 
-def compare(php: tuple[int, bytes, str], new: tuple[int, bytes, str], ties: dict | None = None) -> tuple[str, list[str]]:
+def compare(php: tuple[int, bytes, str], new: tuple[int, bytes, str], ties: dict | None = None, file: bool = False) -> tuple[str, list[str]]:
     if php[0] != new[0]:
         return f"status {php[0]} / {new[0]}", []
+    if file and php[0] == 200:
+        kinds = [side[2].split(";")[0].strip().lower() for side in (php, new)]
+        return (f"equal {php[0]}" if kinds[0] == kinds[1] else "content type"), []
     if php[1] == new[1]:
         return f"equal {php[0]}", []
     try:
@@ -285,7 +317,7 @@ def main() -> int:
         tokens = php.token(email), new.token(email)
         for path in paths:
             for real in real_paths[path]:
-                kind, differing = compare(php.get(real, tokens[0]), new.get(real, tokens[1]), TIES.get(path))
+                kind, differing = compare(php.get(real, tokens[0]), new.get(real, tokens[1]), TIES.get(path), path in FILES)
                 outcome[path][kind] += 1
                 by_role[role]["equal" if kind.startswith("equal") else "different"] += 1
                 for d in differing:
@@ -310,6 +342,9 @@ def main() -> int:
     lines.append("")
     lines.append("== Lists where rows that tie on PHP's sort key are compared in any order (PHP gives them no order)")
     lines += [f"{p}  " + ", ".join(sorted(TIES[p])) for p in sorted(TIES) if p in paths]
+    lines.append("")
+    lines.append("== Files: the status and the kind of content are compared, not the bytes")
+    lines += [f"{p}  {why}" for p, why in sorted(FILES.items()) if p in paths]
     lines.append("")
     lines.append("== Routes with no row in the copy to make a path from")
     lines += empty

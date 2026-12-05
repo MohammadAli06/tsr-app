@@ -48,6 +48,32 @@ class DiffPaths(unittest.TestCase):
         self.assertEqual(rp._class_number({"gender": 1, "level": "SM", "class": "S-12"}), (1, "SM", 12))
 
 
+class NewOnly(unittest.TestCase):
+    def test_a_value_only_this_api_has_is_left_out_of_a_list(self):
+        self.assertEqual(rp.diff_paths({"p": ["a"]}, {"p": ["a", "search-report:read:all"]}), [])
+        self.assertEqual(rp.diff_paths({"p": [{"name": "a"}]}, {"p": [{"name": "a"}, {"name": "search-report:read:all"}]}), [])
+
+    def test_another_extra_value_is_still_a_difference(self):
+        self.assertEqual(rp.diff_paths({"p": ["a"]}, {"p": ["a", "b"]}), ["$.p[] (length)"])
+
+    def test_the_class_number_reads_leading_digits_only(self):
+        self.assertEqual(rp._class_number({"class": "SM1-2"})[2], 1)
+
+
+class Compare(unittest.TestCase):
+    def test_a_file_is_equal_when_status_and_content_type_agree(self):
+        self.assertEqual(rp.compare((200, b"%PDF-a", "application/pdf"), (200, b"%PDF-bb", "application/pdf; x=1"), file=True)[0], "equal 200")
+
+    def test_a_file_of_another_kind_is_a_difference(self):
+        self.assertEqual(rp.compare((200, b"a", "application/pdf"), (200, b"a2", "text/html"), file=True)[0], "content type")
+
+    def test_a_refusal_of_a_file_route_is_still_compared_as_json(self):
+        self.assertEqual(rp.compare((403, b'{"detail":"a"}', "application/json"), (403, b'{"detail":"b"}', "application/json"), file=True)[0], "body")
+
+    def test_names_equal_without_case_accents_and_trailing_spaces_tie(self):
+        self.assertEqual(rp._name_key({"name": "\u00c5li "}), rp._name_key({"name": "ali"}))
+
+
 class Paths(unittest.TestCase):
     def test_a_route_without_a_parameter_is_its_own_path(self):
         self.assertEqual(rp.concrete_paths("/me", 3, rows=None), ["/me"])
