@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/router/route_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/teachers.dart';
 import '../providers/teachers_provider.dart';
@@ -140,32 +142,40 @@ class _ClassCard extends StatelessWidget {
     ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumText);
     return Card(
       margin: const EdgeInsets.only(top: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${c.code} · ${c.level}',
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            if (c.place.isNotEmpty) Text(c.place, style: muted),
-            if (c.teacher != null) Text('Teacher ${c.teacher}', style: muted),
-            if (c.startedOn != null || c.endedOn != null)
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        // The class screen is in another branch of the tab shell, so go
+        // rather than push, as the student card does.
+        onTap: () => context.go(
+          AppRoutes.classDashboardDetail.replaceFirst(':classId', '${c.id}'),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                [
-                  if (c.startedOn != null) 'From ${c.startedOn}',
-                  if (c.endedOn != null) 'to ${c.endedOn}',
-                ].join(' '),
-                style: muted,
+                '${c.code} · ${c.level}',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
-            for (final s in c.schedules) Text(s, style: muted),
-            if (c.comments != null) Text(c.comments!),
-            if (c.removedBy != null)
-              Text('Removed by ${c.removedBy}', style: muted),
-          ],
+              if (c.place.isNotEmpty) Text(c.place, style: muted),
+              if (c.teacher != null) Text('Teacher ${c.teacher}', style: muted),
+              if (c.startedOn != null || c.endedOn != null)
+                Text(
+                  [
+                    if (c.startedOn != null) 'From ${c.startedOn}',
+                    if (c.endedOn != null) 'to ${c.endedOn}',
+                  ].join(' '),
+                  style: muted,
+                ),
+              for (final s in c.schedules) Text(s, style: muted),
+              if (c.comments != null) Text(c.comments!),
+              if (c.removedBy != null)
+                Text('Removed by ${c.removedBy}', style: muted),
+            ],
+          ),
         ),
       ),
     );

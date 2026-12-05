@@ -140,6 +140,11 @@ Widget _app({
               token: int.parse(state.pathParameters['token']!),
             ),
           ),
+          GoRoute(
+            path: '/classes/:classId/dashboard',
+            builder: (_, state) =>
+                Text('class ${state.pathParameters['classId']} opened'),
+          ),
         ],
       ),
     ),
@@ -338,6 +343,21 @@ void main() {
 
     expect(find.text('This teacher could not be opened.'), findsOneWidget);
     expect(find.text('Try again'), findsNothing);
+  });
+
+  testWidgets('tapping a class on a teacher opens that class', (tester) async {
+    await _tall(tester);
+    await tester.pumpWidget(
+      _app(load: (_) async => _list(), detail: (_) async => _detail),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ali'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('A1 · AMMAR'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('class 1 opened'), findsOneWidget);
   });
 
   testWidgets('another detail failure offers a retry', (tester) async {
