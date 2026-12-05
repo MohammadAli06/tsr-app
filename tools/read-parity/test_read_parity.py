@@ -203,5 +203,19 @@ class PostBodies(unittest.TestCase):
         self.assertEqual(rp.post_bodies({})["/admin/class-access/preview"][0]["conditions"][0]["value"], 0)
 
 
+class SampleMembers(unittest.TestCase):
+    def test_an_irregular_group_adds_members_not_yet_in_the_sample(self):
+        def rows(sql):
+            return [["1", "a@x.invalid"], ["0", "b@x.invalid"]] if "roleid, email" in sql else [["a@x.invalid"], ["c@x.invalid"], ["d@x.invalid"]]
+
+        members = rp.sample_members(3, 1, rows)
+        self.assertEqual(members[:2], [("role 1", "a@x.invalid"), ("role 0", "b@x.invalid")])
+        self.assertEqual(members[2], (next(iter(rp.IRREGULAR)), "c@x.invalid"))
+        self.assertEqual(len({email for _, email in members}), len(members))
+
+    def test_no_group_is_sampled_unless_asked(self):
+        self.assertEqual(rp.sample_members(3, 0, lambda sql: [["5", "a@x.invalid"]]), [("role 5", "a@x.invalid")])
+
+
 if __name__ == "__main__":
     unittest.main()
