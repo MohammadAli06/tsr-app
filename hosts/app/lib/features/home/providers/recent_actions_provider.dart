@@ -90,10 +90,7 @@ final jumpBackItemsProvider = Provider<List<JumpBackItem>>((ref) {
 });
 
 /// Each check is the one the router applies to the same screen.
-JumpBackItem? _liveItem(
-  RecentActionGroup group,
-  Capabilities capabilities,
-) {
+JumpBackItem? _liveItem(RecentActionGroup group, Capabilities capabilities) {
   if (!group.kind.forClass) {
     return switch (group.kind) {
       RecentActionKind.thisWeek when capabilities.mayOpenThisWeek =>
@@ -139,24 +136,24 @@ JumpBackItem? _liveItem(
   final base = '/classes/${cls.id}';
   return switch (group.kind) {
     RecentActionKind.classDashboard => JumpBackItem(
-      title: '${cls.name}: Dashboard',
+      title: '${cls.code}: Dashboard',
       icon: Icons.dashboard_outlined,
       path: '$base/dashboard',
     ),
     RecentActionKind.classQuizzes => JumpBackItem(
-      title: '${cls.name}: Quizzes',
+      title: '${cls.code}: Quizzes',
       icon: Icons.quiz_outlined,
       path: '$base/quizzes',
     ),
     RecentActionKind.classConduction when allowed('sessions:create') =>
       JumpBackItem(
-        title: '${cls.name}: Conduction',
+        title: '${cls.code}: Conduction',
         icon: Icons.fact_check_outlined,
         path: '$base/conduction',
       ),
     RecentActionKind.classNotification when allowed('notifications:send') =>
       JumpBackItem(
-        title: '${cls.name}: Send announcement',
+        title: '${cls.code}: Send announcement',
         icon: Icons.campaign_outlined,
         path: '$base/notifications/send',
       ),

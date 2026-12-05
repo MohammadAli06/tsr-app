@@ -92,23 +92,46 @@ Widget _wrap({
 }
 
 void main() {
-  testWidgets('shows up to four items, named from the live class list', (
-    tester,
-  ) async {
+  testWidgets(
+    'shows up to four items, named from the live class list by code',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          events: [
+            for (var id = 1; id <= 5; id++)
+              _visit(RecentActionKind.classQuizzes, classId: id),
+          ],
+          classes: [for (var id = 1; id <= 5; id++) _class(id, 'Class $id')],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Jump back in'), findsOneWidget);
+      expect(find.byType(ListTile), findsNWidgets(4));
+      expect(find.text('C5: Quizzes'), findsOneWidget);
+    },
+  );
+
+  testWidgets('names a class by its code, not its full name', (tester) async {
     await tester.pumpWidget(
       _wrap(
-        events: [
-          for (var id = 1; id <= 5; id++)
-            _visit(RecentActionKind.classQuizzes, classId: id),
+        events: [_visit(RecentActionKind.classDashboard, classId: 2)],
+        classes: [
+          const ClassModel(
+            id: 2,
+            code: 'SM2',
+            name: 'SALMAN2',
+            level: 1,
+            gender: 1,
+            status: 'active',
+          ),
         ],
-        classes: [for (var id = 1; id <= 5; id++) _class(id, 'Class $id')],
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Jump back in'), findsOneWidget);
-    expect(find.byType(ListTile), findsNWidgets(4));
-    expect(find.text('Class 5: Quizzes'), findsOneWidget);
+    expect(find.text('SM2: Dashboard'), findsOneWidget);
+    expect(find.textContaining('SALMAN2'), findsNothing);
   });
 
   testWidgets('drops a class that is no longer in the live list', (
@@ -125,7 +148,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Still here: Quizzes'), findsOneWidget);
+    expect(find.text('C2: Quizzes'), findsOneWidget);
     expect(find.byType(ListTile), findsOneWidget);
   });
 
@@ -141,9 +164,9 @@ void main() {
 
     await tester.pumpWidget(_wrap(events: events, classes: classes));
     await tester.pumpAndSettle();
-    expect(find.text('Alpha: Conduction'), findsNothing);
+    expect(find.text('C1: Conduction'), findsNothing);
     expect(find.text('This week'), findsNothing);
-    expect(find.text('Alpha: Quizzes'), findsOneWidget);
+    expect(find.text('C1: Quizzes'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(
@@ -155,7 +178,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Alpha: Conduction'), findsOneWidget);
+    expect(find.text('C1: Conduction'), findsOneWidget);
     expect(find.text('This week'), findsOneWidget);
   });
 
@@ -181,7 +204,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Delta: Quizzes'));
+    await tester.tap(find.text('C4: Quizzes'));
     await tester.pumpAndSettle();
 
     expect(find.text('quizzes 4'), findsOneWidget);
