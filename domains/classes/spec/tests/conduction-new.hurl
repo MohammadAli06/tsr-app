@@ -47,6 +47,8 @@ jsonpath "$.latestTopics.akhlaqTopic" == null
 jsonpath "$.latestTopics.otherTopic" == null
 jsonpath "$.latestSurah" == 2
 jsonpath "$.holyQuran" isCollection
+jsonpath "$.holyQuran[0].surah" isString
+jsonpath "$.holyQuran[0].name" not exists
 
 # 3. The next day is in the future: futureDate repeats it
 GET {{base_url}}/classes/9474/conduction/new

@@ -189,26 +189,26 @@ HTTP 200
 jsonpath "$.session.id" == {{held_id}}
 jsonpath "$.session.attendance" == 3
 jsonpath "$.attendance" count == 5
-jsonpath "$.attendance[0].token" == 900821
-jsonpath "$.attendance[0].name" == "Cd Member 900821"
-jsonpath "$.attendance[0].present" == true
-jsonpath "$.attendance[0].recitation" == 7
-jsonpath "$.attendance[0].extra" == false
-jsonpath "$.attendance[1].token" == 900822
-jsonpath "$.attendance[1].present" == false
-jsonpath "$.attendance[1].recitation" == 0
-jsonpath "$.attendance[2].token" == 900823
-jsonpath "$.attendance[2].name" == "Cd Member 900823"
-jsonpath "$.attendance[2].present" == true
-jsonpath "$.attendance[2].recitation" == 1
-jsonpath "$.attendance[3].token" == 1
-jsonpath "$.attendance[3].name" == "Seed Extra"
-jsonpath "$.attendance[3].present" == true
-jsonpath "$.attendance[3].extra" == true
-jsonpath "$.attendance[4].token" == 3
-jsonpath "$.attendance[4].name" == "New Extra"
-jsonpath "$.attendance[4].present" == false
-jsonpath "$.attendance[4].extra" == true
+jsonpath "$.attendance[?(@.token==900821)]" exists
+jsonpath "$.attendance[?(@.token==900821)].name" == "Cd Member 900821"
+jsonpath "$.attendance[?(@.token==900821)].present" == true
+jsonpath "$.attendance[?(@.token==900821)].recitation" == 7
+jsonpath "$.attendance[?(@.token==900821)].extra" == false
+jsonpath "$.attendance[?(@.token==900822)]" exists
+jsonpath "$.attendance[?(@.token==900822)].present" == false
+jsonpath "$.attendance[?(@.token==900822)].recitation" == 0
+jsonpath "$.attendance[?(@.token==900823)]" exists
+jsonpath "$.attendance[?(@.token==900823)].name" == "Cd Member 900823"
+jsonpath "$.attendance[?(@.token==900823)].present" == true
+jsonpath "$.attendance[?(@.token==900823)].recitation" == 1
+jsonpath "$.attendance[?(@.token==1)]" exists
+jsonpath "$.attendance[?(@.token==1)].name" == "Seed Extra"
+jsonpath "$.attendance[?(@.token==1)].present" == true
+jsonpath "$.attendance[?(@.token==1)].extra" == true
+jsonpath "$.attendance[?(@.token==3)]" exists
+jsonpath "$.attendance[?(@.token==3)].name" == "New Extra"
+jsonpath "$.attendance[?(@.token==3)].present" == false
+jsonpath "$.attendance[?(@.token==3)].extra" == true
 
 GET {{base_url}}/classes/9472/sessions
 Authorization: {{auth_cd_student2}}

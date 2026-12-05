@@ -12,6 +12,7 @@ namespace Tsr.Assessment.Api.Features.ManageStandard;
 // PHP: routes/mcq_admin.php route_mcq_manage_standard (:608), McqModel getStandardQuizzes (:804). Order: caller (401), the class active (404 "Class not found"), mcqs:manage on the class (403), then the list.
 // Which standard MCQs: those of the class's LEVEL and of its language (a class with no language is language 1; language 0 matches none), having at least one question. Ordered by code, then sort order; the groups appear in the order first met
 // (so NOT alphabetical by topic), the way PHP's arrays fill. The collation of the order is citext (as the other assessment views), equal to MariaDB's for ASCII codes.
+// Several standard MCQs may share a code: PHP's group by code (no aggregates, no ORDER BY inside) shows one whole row, which is UNDEFINED in SQL; the first by id (the primary-key scan) is taken, all its columns from that one row.
 // Copied from PHP and FLAGGED: no standard MCQ or question is filtered by deleted_at (PHP never sets it, the schema has it); `copied` is true for ANY quiz of the class with that mcq_code, a deactivated copy included, and
 // questionCount is the question count TIMES the number of such quizzes (PHP counts the rows of a join with the copies, min 1). `class.languageId` is the class's language when the list is not empty (1 when unset), else 1 (PHP's `?? 1`).
 // Deviation: at most 5000 standard MCQs. Reads only: no answer key (the standard questions are not selected, only counted).
@@ -60,7 +61,8 @@ internal static class ManageStandardSlice
 
         var rows = await source.ListAsync(
             $"""
-                select min(m.id) as "Id", m.code::text as "Code", min(m.topic::text) as "Topic", min(m.subject::text) as "Subject", min(m.lesson::text) as "Lesson", min(m.name::text) as "Name",
+                select (array_agg(m.id order by m.id))[1] as "Id", m.code::text as "Code", (array_agg(m.topic::text order by m.id))[1] as "Topic", (array_agg(m.subject::text order by m.id))[1] as "Subject",
+                       (array_agg(m.lesson::text order by m.id))[1] as "Lesson", (array_agg(m.name::text order by m.id))[1] as "Name",
                        count(q.id)::int as "Count", bool_or(sq.id is not null) as "Copied"
                 from assessment.standard_mcqs m
                 join assessment.standard_mcq_questions q on q.mcq_code = m.code
@@ -68,7 +70,7 @@ internal static class ManageStandardSlice
                 left join assessment.spot_quizzes sq on sq.class_id = c.id and sq.mcq_code = m.code
                 where m.language_id = coalesce(c.language_id, 1)
                 group by m.code
-                order by m.code, min(m.sort_order)
+                order by m.code, (array_agg(m.sort_order order by m.id))[1]
                 limit {MaxRows}
                 """,
             row => new Row(

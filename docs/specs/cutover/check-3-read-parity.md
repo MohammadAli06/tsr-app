@@ -37,7 +37,7 @@ The 80 GET routes with no path parameter, 13 members over the 5 roles that hold 
 ## Second run, 5 Dec 2026: the first differences traced, and the routes with a path parameter
 
 133 GET routes (251 real paths, three per route that has a path parameter) for the same 13 members.
-**No status code differs. 119 routes are equal for every member; 14 differ and are open.**
+**No status code differs. 119 routes are equal for every member; 14 differed (see the third run).**
 
 What the first 20 differences were:
 
@@ -53,12 +53,25 @@ What the first 20 differences were:
 | **PHP fails.** `feedback_admin.php` calls `api_log_admin_action` without loading `lib/audit.php`: a fatal error with status 200 | `/admin/feedback` | A defect of PHP 1.8.0, not of this API. Not compared |
 | **The setup** | `/app-version`, `/release-notes`, `/admin/access-log`, the WhatsApp routes (no notifier here), `issued_at` | Not compared, each named with its reason in the report |
 
-Open after this run (not traced yet):
+## Third run, 5 Dec 2026: every compared GET route is equal
 
-- `/classes/{class_id}/conduction/new` and `/classes/{class_id}/conduction/{session_id}`: `holyQuran[]` has `name` here and `surah` in PHP; the attendance order.
-- `/classes/{class_id}/mcq/standard` (a quiz name), `/mcq/manage/{quiz_id}/offline` (the order of options), `/mcq/manage/{quiz_id}/sheet` (not JSON).
-- `/admin/donors` and `/reports/conduction` (order, for some members), `/reports/registrations` (two fields), `/admin/class-access/options` (spelling).
-- The two `download-all` files, which follow from the lists above.
+132 GET routes (248 real paths) for the 13 members: **no status code differs and 132 of 132 routes are equal.**
+The 14 that were open:
+
+| Cause | Routes | What was done |
+|---|---|---|
+| **A wrong key name: a real gap.** A surah's name was sent as `name`; PHP sends `surah` and the app reads `surah`, so the names would have shown blank | `/classes/{class_id}/conduction/new`, `/classes/{class_id}/conduction/{session_id}` | Fixed; both contract files assert the key |
+| **Attendance order.** PHP's query has no `ORDER BY`; on the real data MariaDB reads the rows through the index on session and token, on the small synthetic copy in id order | `/classes/{class_id}/conduction/{session_id}` | This API orders by token, then id (the order members see today). The three conduction contract files no longer assert a position, since PHP's order depends on the data |
+| **Standard MCQs that share a code.** PHP groups by code and shows one row's columns; this API took the least value of each column on its own | `/classes/{class_id}/mcq/standard` | Fixed: every column comes from the row with the lowest id |
+| **The registrations' greatest value** among values MariaDB sees as equal | `/reports/registrations` | Fixed: the first row among equals, as MariaDB's `MAX` gives it (against MariaDB's own result: 0 of 3,216 members differ on three columns, 1 on `profession`) |
+| **Which spelling of a merged city** | `/admin/class-access/options` | Fixed: the spelling of the lowest class id, as stored (0 of 30 cities and 0 of 7 countries differ from PHP's query) |
+| **PHP shuffles.** A question with no stored option order gets one from `shuffle()` when its sheet or offline form is first read, so each side stored its own | `/mcq/manage/{quiz_id}/offline` | Not a gap; options are compared in any order |
+| **Ties** on the donor's name; the class number of the conduction report read as PHP's cast reads it | `/admin/donors`, `/reports/conduction` | Tool rules (`TIES`) |
+| **Files** | the PDF sheet, the two `download-all` workbooks | Status and kind of content are compared, not the bytes; the workbooks are compared cell by cell by the export parity tool on synthetic data |
+| **The added permission**, and the WhatsApp run route | `/me/permissions`, `/admin/permissions/members/{token}`, `/admin/whatsapp/runs/{run_id}` | Left out by name with the reason |
+
+What "equal" rests on: the rules the tool applies are listed in every report (ties, files, values only this API has, routes
+not compared), each with its reason. A reader who doubts one can remove it from `read_parity.py` and run again.
 
 ## Not covered yet
 

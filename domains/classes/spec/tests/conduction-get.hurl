@@ -77,21 +77,23 @@ jsonpath "$.session.ahkamTopic" == "Ahkam Newest"
 jsonpath "$.session.nonConductionReason" == null
 jsonpath "$.session.editable" == true
 jsonpath "$.attendance" count == 4
-jsonpath "$.attendance[0].token" == 900811
-jsonpath "$.attendance[0].name" == "Cd Member 900811"
-jsonpath "$.attendance[0].present" == true
-jsonpath "$.attendance[0].recitation" == 5
-jsonpath "$.attendance[0].extra" == false
-jsonpath "$.attendance[1].token" == 900812
-jsonpath "$.attendance[1].present" == false
-jsonpath "$.attendance[2].token" == 1
-jsonpath "$.attendance[2].name" == "Extra One"
-jsonpath "$.attendance[2].present" == true
-jsonpath "$.attendance[2].extra" == true
-jsonpath "$.attendance[3].token" == 900813
-jsonpath "$.attendance[3].name" == "Cd Member 900813"
-jsonpath "$.attendance[3].recitation" == 2
+jsonpath "$.attendance[?(@.token==900811)]" exists
+jsonpath "$.attendance[?(@.token==900811)].name" == "Cd Member 900811"
+jsonpath "$.attendance[?(@.token==900811)].present" == true
+jsonpath "$.attendance[?(@.token==900811)].recitation" == 5
+jsonpath "$.attendance[?(@.token==900811)].extra" == false
+jsonpath "$.attendance[?(@.token==900812)]" exists
+jsonpath "$.attendance[?(@.token==900812)].present" == false
+jsonpath "$.attendance[?(@.token==1)]" exists
+jsonpath "$.attendance[?(@.token==1)].name" == "Extra One"
+jsonpath "$.attendance[?(@.token==1)].present" == true
+jsonpath "$.attendance[?(@.token==1)].extra" == true
+jsonpath "$.attendance[?(@.token==900813)]" exists
+jsonpath "$.attendance[?(@.token==900813)].name" == "Cd Member 900813"
+jsonpath "$.attendance[?(@.token==900813)].recitation" == 2
 jsonpath "$.holyQuran" isCollection
+jsonpath "$.holyQuran[0].surah" isString
+jsonpath "$.holyQuran[0].name" not exists
 
 # 4. An old record (30 days) is readable but not editable; a not-held one has no attendance
 GET {{base_url}}/classes/9471/conduction/947101

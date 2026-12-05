@@ -140,7 +140,7 @@ HTTP 200
 jsonpath "$.session.conductedOn" == "2025-11-03"
 jsonpath "$.session.duration" == 40
 jsonpath "$.attendance" count == 2
-jsonpath "$.attendance[0].recitation" == 2
+jsonpath "$.attendance[*].recitation" contains 2
 
 # 7. The edit: a new day, new figures, a new subject; the old attendance is replaced whole (a stranger is dropped, an absent student's recitation forced to 0); the body cannot move the record or change its author
 PUT {{base_url}}/classes/9475/conduction/947501
@@ -180,15 +180,15 @@ HTTP 200
 [Asserts]
 jsonpath "$.session.conductedOn" == "2025-11-10"
 jsonpath "$.attendance" count == 3
-jsonpath "$.attendance[0].token" == 900831
-jsonpath "$.attendance[0].present" == false
-jsonpath "$.attendance[0].recitation" == 0
-jsonpath "$.attendance[1].token" == 900832
-jsonpath "$.attendance[1].present" == true
-jsonpath "$.attendance[1].recitation" == 4
-jsonpath "$.attendance[2].token" == 1
-jsonpath "$.attendance[2].name" == "Put Extra"
-jsonpath "$.attendance[2].extra" == true
+jsonpath "$.attendance[?(@.token==900831)]" exists
+jsonpath "$.attendance[?(@.token==900831)].present" == false
+jsonpath "$.attendance[?(@.token==900831)].recitation" == 0
+jsonpath "$.attendance[?(@.token==900832)]" exists
+jsonpath "$.attendance[?(@.token==900832)].present" == true
+jsonpath "$.attendance[?(@.token==900832)].recitation" == 4
+jsonpath "$.attendance[?(@.token==1)]" exists
+jsonpath "$.attendance[?(@.token==1)].name" == "Put Extra"
+jsonpath "$.attendance[?(@.token==1)].extra" == true
 
 GET {{base_url}}/classes/9475/conduction
 Authorization: {{auth_cd_teacher4}}

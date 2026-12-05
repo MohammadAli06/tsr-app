@@ -56,9 +56,10 @@ internal static class AllocatedRegistrations
                        r.interests as "Interests", r.other_interests as "OtherInterests", a.code as "ClassCode", a.level as "AllocatedLevel", a.teacher as "Teacher", a.teacher_name as "TeacherName", a.extra as "ExtraStudents"
                 from (
                     select token, max(for_classid) as for_classid, max(created_at) as created_at, max(modified_at) as modified_at,
-                           max(residence_location::text collate "geo_ci_ai") as residence_location, max(work_location::text collate "geo_ci_ai") as work_location,
-                           max(class_level::text collate "geo_ci_ai") as class_level, max(class_number::text collate "geo_ci_ai") as class_number, max(profession::text collate "geo_ci_ai") as profession,
-                           max(interests::text collate "geo_ci_ai") as interests, max(other_interests::text collate "geo_ci_ai") as other_interests
+                           -- a text column's greatest value as MariaDB's MAX gives it: compared without case, accents or trailing spaces, the first row among equals
+                           (array_agg(residence_location::text order by rtrim(residence_location::text) collate "geo_ci_ai" desc nulls last, id))[1] as residence_location, (array_agg(work_location::text order by rtrim(work_location::text) collate "geo_ci_ai" desc nulls last, id))[1] as work_location,
+                           (array_agg(class_level::text order by rtrim(class_level::text) collate "geo_ci_ai" desc nulls last, id))[1] as class_level, (array_agg(class_number::text order by rtrim(class_number::text) collate "geo_ci_ai" desc nulls last, id))[1] as class_number, (array_agg(profession::text order by rtrim(profession::text) collate "geo_ci_ai" desc nulls last, id))[1] as profession,
+                           (array_agg(interests::text order by rtrim(interests::text) collate "geo_ci_ai" desc nulls last, id))[1] as interests, (array_agg(other_interests::text order by rtrim(other_interests::text) collate "geo_ci_ai" desc nulls last, id))[1] as other_interests
                     from membership.class_registrations
                     group by token
                 ) r
