@@ -69,7 +69,7 @@ internal static class AdminTeachersSlice
                     where k.status = 'A') c on c.teacher = t.token
                 where m.gender = {genderText} and t.status = 'A'
                 group by t.token, m.name, c2.class_level
-                order by m.name, t.token
+                order by rtrim(m.name::text) collate "geo_ci_ai" nulls first, t.token
                 limit {MaxRows}
                 """,
             row => new Row(

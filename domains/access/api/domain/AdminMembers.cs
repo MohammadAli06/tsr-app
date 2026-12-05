@@ -103,7 +103,7 @@ internal static partial class AdminMembers
                        or lower(u.email) like {like} escape '!'
                        or m.mobile::text like {like} escape '!'
                        or m.token = {token})
-                order by m.name, m.token
+                order by rtrim(m.name::text) collate "geo_ci_ai" nulls first, m.token
                 limit {MaxResults}
                 """,
             ReadMember,
@@ -128,7 +128,7 @@ internal static partial class AdminMembers
                 from membership.v_members m
                 where m.token > 0 and m.gender::text = any({texts})
                   and (lower(m.name) like {like} escape '!' or m.token = {token})
-                order by m.name, m.token
+                order by rtrim(m.name::text) collate "geo_ci_ai" nulls first, m.token
                 limit {MaxResults}
                 """,
             ReadMember,

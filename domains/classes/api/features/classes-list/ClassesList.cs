@@ -148,7 +148,7 @@ internal static class ClassesListSlice
                 select ct.class_id as "ClassId", t.name as "Name" from classes.class_tags ct
                 join classes.tags t on t.id = ct.tag_id
                 where ct.deleted_at is null and t.deleted_at is null and ct.class_id = any({ids})
-                order by t.name
+                order by rtrim(t.name::text) collate "geo_ci_ai" nulls first
                 """,
             row => new TagRow(row.Int("ClassId"), row.Text("Name")),
             ct);

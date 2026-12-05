@@ -8,7 +8,7 @@ using Tsr.Shared.Api;
 namespace Tsr.Access.Api.Features.ClassAccessOptions;
 
 // Slice: GET /admin/class-access/options -> {genders, levels, cities, countries, tags}: what a rule can be built from. The genders are those the operator manages; the cities, countries and tags are those of the active
-// classes of those genders (sorted, one spelling each, at most 500), so a gender admin is offered nothing about the other gender's classes; the levels are all of them (as PHP).
+// classes of those genders (one value per MariaDB collation, then one spelling per lower-case value, sorted, at most 500), so a gender admin is offered nothing about the other gender's classes; the levels are all of them (as PHP).
 // Order as PHP (routes/class_access.php route_class_access_options :229): sign-in (401), class-access:manage (403). Contract: spec/api.yaml.
 
 internal static class ClassAccessOptionsSlice
@@ -39,11 +39,12 @@ internal static class ClassAccessOptionsSlice
         var genders = await op.GendersAsync(ct);
         var levels = await ClassAccessStore.LevelsAsync(source, ct);
         var active = await classes.ActiveClassesAsync(ct);
+        var places = await classes.OfferedPlacesAsync(genders, ct);
         return Results.Json(new ClassAccessOptionsAnswer(
             genders.Select(g => new GenderOption(g, ClassAccessRules.GenderLabel(g))).ToList(),
             levels,
-            ClassAccessRules.Cities(active, genders),
-            ClassAccessRules.Countries(active, genders),
+            ClassAccessRules.Places(places.Cities),
+            ClassAccessRules.Places(places.Countries),
             ClassAccessRules.Tags(active, genders)), AccessJson.Answers.ClassAccessOptionsAnswer);
     }
 }

@@ -27,7 +27,7 @@ internal static partial class ClassStudents
             left join membership.v_members m on m.token = e.token_no
             where e.class_id = {classId} and e.status = 'A' and e.removed_at is null
             group by e.token_no
-            order by coalesce(max(m.name::text), ''), e.token_no
+            order by rtrim(coalesce(max(m.name::text), '')) collate "geo_ci_ai", e.token_no
             limit 5000
             """,
             row => new Student(row.Int("Token"), row.Text("Name"), row.Text("Email")),

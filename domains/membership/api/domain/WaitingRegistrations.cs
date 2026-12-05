@@ -58,10 +58,10 @@ internal static class WaitingRegistrations
                        p.city::text as "City", p.country::text as "Country", p.zip::text as "Zip",
                        to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS') as "CreatedAt"
                 from (
-                    select max(id) as id, max(token) as token, max(for_classid) as for_classid, max(status::text collate "C") as status, max(created_at) as created_at,
-                           max(residence_location::text collate "C") as residence_location, max(work_location::text collate "C") as work_location, max(preferred_location::text collate "C") as preferred_location,
-                           max(class_level::text collate "C") as class_level, max(class_number::text collate "C") as class_number, max(birth_year) as birth_year,
-                           max(profession::text collate "C") as profession, max(islamic_study_years) as islamic_study_years, max(interests::text collate "C") as interests
+                    select max(id) as id, max(token) as token, max(for_classid) as for_classid, max(status::text collate "geo_ci_ai") as status, max(created_at) as created_at,
+                           max(residence_location::text collate "geo_ci_ai") as residence_location, max(work_location::text collate "geo_ci_ai") as work_location, max(preferred_location::text collate "geo_ci_ai") as preferred_location,
+                           max(class_level::text collate "geo_ci_ai") as class_level, max(class_number::text collate "geo_ci_ai") as class_number, max(birth_year) as birth_year,
+                           max(profession::text collate "geo_ci_ai") as profession, max(islamic_study_years) as islamic_study_years, max(interests::text collate "geo_ci_ai") as interests
                     from membership.class_registrations
                     group by token
                 ) r

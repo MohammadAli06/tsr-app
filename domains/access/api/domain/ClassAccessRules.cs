@@ -195,12 +195,8 @@ internal static partial class ClassAccessRules
         return classes.Where(c => RuleMatcher.Matches(rule, c)).ToList();
     }
 
-    /// <summary>The cities of the classes of these genders: sorted, one spelling per city (the first in ordinal order), at most 500.</summary>
-    public static IReadOnlyList<string> Cities(IEnumerable<ClassFacts> classes, IReadOnlyCollection<int> genders) =>
-        OfferedTexts(classes.Where(c => genders.Contains(c.Gender)).Select(c => c.City));
-
-    public static IReadOnlyList<string> Countries(IEnumerable<ClassFacts> classes, IReadOnlyCollection<int> genders) =>
-        OfferedTexts(classes.Where(c => genders.Contains(c.Gender)).Select(c => c.Country));
+    /// <summary>The cities and countries the port offers (already one per database collation), with PHP's own last step: one spelling per lower-case value, sorted.</summary>
+    public static IReadOnlyList<string> Places(IEnumerable<string> offered) => OneSpellingEach(offered);
 
     public static IReadOnlyList<string> Tags(IEnumerable<ClassFacts> classes, IReadOnlyCollection<int> genders) =>
         OfferedTexts(classes.Where(c => genders.Contains(c.Gender)).SelectMany(c => c.Tags));
@@ -209,8 +205,13 @@ internal static partial class ClassAccessRules
     {
         var distinct = values.Where(v => !string.IsNullOrEmpty(v)).Select(v => v!).Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal).Take(MaxOffered);
+        return OneSpellingEach(distinct);
+    }
+
+    private static List<string> OneSpellingEach(IEnumerable<string> values)
+    {
         var byLower = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var value in distinct)
+        foreach (var value in values)
         {
             byLower.TryAdd(value.ToLowerInvariant(), value);
         }

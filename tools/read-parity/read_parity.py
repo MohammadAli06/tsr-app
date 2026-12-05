@@ -14,15 +14,79 @@ import datetime
 import hashlib
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TIMEOUT = 60
 MAX_PATHS = 12  # differing key paths kept per route in the report
+
+# Routes whose answers cannot be equal in this setup, each with its reason. They are not replayed; the report lists them.
+NOT_COMPARED = {
+    "/admin/access-log": "each side records its own requests, and the replay itself adds rows",
+    "/admin/feedback": "PHP 1.8.0 fails with a fatal error: feedback_admin.php calls api_log_admin_action without loading lib/audit.php",
+    "/admin/whatsapp/reminders": "the notifier is not reachable in this setup: both answer 502, and PHP adds curl's error text",
+    "/admin/whatsapp/runs": "the notifier is not reachable in this setup: both answer 502, and PHP adds curl's error text",
+    "/app-version": "each side reads its own release catalog file, not the database",
+    "/claims/{code}": "needs a live claim code; the copy holds none",
+    "/join/{code}": "the code is a signed link made by the API, not a row of the copy",
+    "/me/children/link/{code}": "needs a live link code of the calling member",
+    "/me/guides/{slug}": "the slugs are fixed names in code, not rows of the copy",
+    "/release-notes": "each side reads its own release catalog file, not the database",
+}
+# Keys that hold the time of the answer.
+IGNORED_KEYS = {"issued_at"}
+
+
+# Where the values of a path parameter come from: one query on the copy per parameter, or per pair that must belong together.
+# Each gives up to :n rows in a fixed pseudo-random order. The values stay in memory; the report names the route template only.
+_PICK = "order by md5(concat({key}, 'read-parity')) limit :n"
+PARAM_SQL = {
+    ("class_id",): "select id from classes " + _PICK.format(key="id"),
+    ("class_id", "session_id"): "select class_id, id from class_sessions where deleted_at is null " + _PICK.format(key="id"),
+    ("child_token", "class_id"): "select g.child_token, cs.class_id from user_guardians g join class_students cs on cs.token_no = g.child_token " + _PICK.format(key="cs.id"),
+    ("child_token", "parent_token"): "select child_token, parent_token from user_guardians " + _PICK.format(key="id"),
+    ("child_token",): "select child_token from user_guardians " + _PICK.format(key="id"),
+    ("token", "member_token"): "select a.token, b.token from (select token, row_number() over (order by md5(concat(id, 'a'))) n from users where token > 0) a "
+                               "join (select token, row_number() over (order by md5(concat(id, 'b'))) n from users where token > 0) b on a.n = b.n where a.n <= :n",
+    ("token",): "select token from users where token > 0 " + _PICK.format(key="id"),
+    ("quiz_id",): "select id from spot_quizzes " + _PICK.format(key="id"),
+    ("level_id",): "select id from class_levels order by id limit :n",
+    ("permission",): "select name from permissions " + _PICK.format(key="name"),
+    ("registration_id",): "select id from class_registrations " + _PICK.format(key="id"),
+    ("run_id",): "select id from notifier_runs " + _PICK.format(key="id"),
+}
+# Routes whose values are not rows of the copy. /teachers/{token} takes its tokens from the teachers table.
+PARAM_SQL_FOR = {
+    "/teachers/{token}": "select token from teachers " + _PICK.format(key="token"),
+    "/mcq/by-code/{code}": "select code from spot_quizzes where code is not null " + _PICK.format(key="id"),
+}
+
+
+def _class_number(row: dict) -> tuple:
+    digits = "".join(ch for ch in str(row.get("class", ""))[2:] if ch.isdigit())
+    return (row.get("gender"), row.get("level"), int(digits) if digits else 0)
+
+
+def _by(*fields: str):
+    return lambda row: tuple(row.get(f) for f in fields)
+
+
+# Lists PHP sorts by a key that leaves ties, with no second key: MariaDB returns tied rows in no defined order, so rows that tie
+# may come in any order on either side. route -> list path -> (the sort key, whether a row limit cuts the last tied run).
+TIES = {
+    "/reports/conduction": {"$.classes": (_class_number, False), "$.lastWeek": (_class_number, False)},
+    "/reports/students": {"$.students": (_by("tsrScore"), False)},
+    "/reports/tsr": {"$.attendance.classes": (_by("percent"), False), "$.conduction.classes": (_by("lastConducted"), False),
+                     "$.mcq.classes": (_by("lastConducted"), False)},
+    "/reports/registrations": {"$.registrants": (_by("registeredOn"), False)},
+    "/reports/quran-leaderboard": {"$.students": (_by("rank"), True)},
+}
 
 
 class Side:
@@ -58,6 +122,15 @@ class Side:
             return 0, b"", ""
 
 
+def _copy_rows(sql: str) -> list[list[str]]:
+    """The rows of a query on the copy, as text. Kept in memory only."""
+    out = subprocess.run(
+        ["docker", "exec", "tsr_mysql", "sh", "-c", 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb -uroot -N --batch tsr_readparity -e "$1"', "sh", sql],
+        capture_output=True, text=True, timeout=120, check=True,
+    ).stdout
+    return [line.split("\t") for line in out.splitlines() if line]
+
+
 def sample_members(per_role: int) -> list[tuple[int, str]]:
     """(role id, email) for up to per_role members of each role, read from the copy. Kept in memory only."""
     sql = (
@@ -66,31 +139,86 @@ def sample_members(per_role: int) -> list[tuple[int, str]]:
         "and (select count(*) from users d where d.email = u.email) = 1) s "
         f"where rn <= {int(per_role)} order by roleid, rn"
     )
-    out = subprocess.run(
-        ["docker", "exec", "tsr_mysql", "sh", "-c", 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb -uroot -N --batch tsr_readparity -e "$1"', "sh", sql],
-        capture_output=True, text=True, timeout=120, check=True,
-    ).stdout
-    return [(int(line.split("\t")[0]), line.split("\t")[1]) for line in out.splitlines() if "\t" in line]
+    return [(int(row[0]), row[1]) for row in _copy_rows(sql) if len(row) == 2]
 
 
 def routes(file: pathlib.Path, only: str | None) -> list[str]:
+    """The GET route templates of the catalog that are compared."""
     with file.open() as f:
-        paths = [r["path"] for r in csv.DictReader(f) if r["method"] == "GET" and "{" not in r["path"]]
-    return sorted(p for p in paths if not only or only in p)
+        paths = [r["path"] for r in csv.DictReader(f) if r["method"] == "GET"]
+    return sorted(p for p in paths if p not in NOT_COMPARED and (not only or only in p))
 
 
-def diff_paths(a, b, at: str = "$") -> list[str]:
+def parameter_sets(template: str) -> list[tuple[str, ...]]:
+    """The parameter names of a template, split into the groups PARAM_SQL can fill (a pair that belongs together first)."""
+    names = re.findall(r"\{(\w+)\}", template)
+    groups: list[tuple[str, ...]] = []
+    for group in sorted(PARAM_SQL, key=len, reverse=True):
+        if all(n in names for n in group):
+            groups.append(group)
+            names = [n for n in names if n not in group]
+    if names:
+        raise SystemExit(f"read-parity: no source for the parameter(s) {names} of {template}; add it to PARAM_SQL or to NOT_COMPARED")
+    return groups
+
+
+def concrete_paths(template: str, per_route: int, rows=_copy_rows) -> list[str]:
+    """Up to per_route real paths of a template: the i-th path takes the i-th value of each parameter group."""
+    if "{" not in template:
+        return [template]
+    if template in PARAM_SQL_FOR:
+        name = re.findall(r"\{(\w+)\}", template)[0]
+        filled = {(name,): rows(PARAM_SQL_FOR[template].replace(":n", str(int(per_route))))}
+    else:
+        filled = {group: rows(PARAM_SQL[group].replace(":n", str(int(per_route)))) for group in parameter_sets(template)}
+    paths = []
+    for i in range(min((len(v) for v in filled.values()), default=0)):
+        path = template
+        for group, values in filled.items():
+            for name, value in zip(group, values[i]):
+                path = path.replace("{" + name + "}", urllib.parse.quote(value, safe=""))
+        paths.append(path)
+    return paths
+
+
+def _canon(x) -> str:
+    return json.dumps(x, sort_keys=True)
+
+
+def _ties_aligned(a: list, b: list, key, cut: bool) -> tuple[list, list]:
+    """Both lists with each run of rows that tie on PHP's sort key put in one order. A last run cut by a row limit is left out."""
+    if not all(isinstance(x, dict) for x in a + b):
+        return a, b
+    a2, b2, start = [], [], 0
+    while start < len(a):
+        end = start + 1
+        while end < len(a) and key(a[end]) == key(a[start]):
+            end += 1
+        run_a, run_b = a[start:end], b[start:end]
+        if cut and end == len(a) and all(key(x) == key(a[start]) for x in run_b):
+            break
+        if sorted(map(_canon, run_a)) == sorted(map(_canon, run_b)):
+            run_a, run_b = sorted(run_a, key=_canon), sorted(run_b, key=_canon)
+        a2 += run_a
+        b2 += run_b
+        start = end
+    return a2, b2
+
+
+def diff_paths(a, b, at: str = "$", ties: dict | None = None) -> list[str]:
     """The JSON key paths where two documents differ. Array indexes are written [] and values are never included."""
     if type(a) is not type(b):
         return [f"{at} (type)"]
     if isinstance(a, dict):
         found = [f"{at}.{k} (only {'PHP' if k in a else 'new'})" for k in sorted(a.keys() ^ b.keys())]
-        for k in sorted(a.keys() & b.keys()):
-            found += diff_paths(a[k], b[k], f"{at}.{k}")
+        for k in sorted((a.keys() & b.keys()) - IGNORED_KEYS):
+            found += diff_paths(a[k], b[k], f"{at}.{k}", ties)
         return found
     if isinstance(a, list):
         if len(a) != len(b):
             return [f"{at}[] (length)"]
+        if ties and at in ties:
+            a, b = _ties_aligned(a, b, *ties[at])
         if a == b:
             return []
         found = []
@@ -105,8 +233,7 @@ def diff_paths(a, b, at: str = "$") -> list[str]:
 
 def _aligned(a: list, b: list) -> tuple[list, list]:
     """The two lists in one order, when they hold the same items in another order, or rows with the same unique id or token."""
-    def canon(x):
-        return json.dumps(x, sort_keys=True)
+    canon = _canon
     if sorted(map(canon, a)) == sorted(map(canon, b)):
         return sorted(a, key=canon), sorted(b, key=canon)
     for key in ("id", "token", "classId", "code"):
@@ -118,7 +245,7 @@ def _aligned(a: list, b: list) -> tuple[list, list]:
     return a, b
 
 
-def compare(php: tuple[int, bytes, str], new: tuple[int, bytes, str]) -> tuple[str, list[str]]:
+def compare(php: tuple[int, bytes, str], new: tuple[int, bytes, str], ties: dict | None = None) -> tuple[str, list[str]]:
     if php[0] != new[0]:
         return f"status {php[0]} / {new[0]}", []
     if php[1] == new[1]:
@@ -128,7 +255,7 @@ def compare(php: tuple[int, bytes, str], new: tuple[int, bytes, str]) -> tuple[s
     except ValueError:
         same = hashlib.sha256(php[1]).digest() == hashlib.sha256(new[1]).digest()
         return (f"equal {php[0]}" if same else "body (not JSON)"), []
-    paths = sorted(set(diff_paths(a, b)))
+    paths = sorted(set(diff_paths(a, b, ties=ties)))
     return (f"equal {php[0]}" if not paths else "body"), paths
 
 
@@ -137,6 +264,7 @@ def main() -> int:
     ap.add_argument("--per-role", type=int, default=3)
     ap.add_argument("--routes", type=pathlib.Path, default=ROOT / "docs/specs/initial-build/operations.csv")
     ap.add_argument("--only", help="only routes whose path holds this text")
+    ap.add_argument("--per-route", type=int, default=3, help="real paths tried for each route that has a path parameter")
     ap.add_argument("--out", type=pathlib.Path, default=ROOT / "build/read-parity")
     ap.add_argument("--php", default="http://127.0.0.1:18092")
     ap.add_argument("--new", default="http://127.0.0.1:8088")
@@ -149,32 +277,45 @@ def main() -> int:
     if not members or not paths:
         raise SystemExit("read-parity: no members or no routes to replay")
 
+    real_paths = {path: concrete_paths(path, args.per_route) for path in paths}
     outcome: dict[str, Counter] = defaultdict(Counter)
     where: dict[str, Counter] = defaultdict(Counter)
     by_role: dict[int, Counter] = defaultdict(Counter)
     for n, (role, email) in enumerate(members, 1):
         tokens = php.token(email), new.token(email)
         for path in paths:
-            kind, differing = compare(php.get(path, tokens[0]), new.get(path, tokens[1]))
-            outcome[path][kind] += 1
-            by_role[role]["equal" if kind.startswith("equal") else "different"] += 1
-            for d in differing:
-                where[path][d] += 1
+            for real in real_paths[path]:
+                kind, differing = compare(php.get(real, tokens[0]), new.get(real, tokens[1]), TIES.get(path))
+                outcome[path][kind] += 1
+                by_role[role]["equal" if kind.startswith("equal") else "different"] += 1
+                for d in differing:
+                    where[path][d] += 1
         print(f"member {n} of {len(members)} done", file=sys.stderr)
 
-    lines = [f"== Read parity: {len(paths)} GET routes x {len(members)} members ({len(Counter(r for r, _ in members))} roles). Counts and key paths only."]
-    same = [p for p in paths if all(k.startswith("equal") for k in outcome[p])]
+    requests = sum(len(v) for v in real_paths.values())
+    lines = [f"== Read parity: {len(paths)} GET routes ({requests} paths) x {len(members)} members ({len(Counter(r for r, _ in members))} roles). Counts and key paths only."]
+    empty = [p for p in paths if not real_paths[p]]
+    same = [p for p in paths if outcome[p] and all(k.startswith("equal") for k in outcome[p])]
     lines.append(f"routes equal for every member: {len(same)} of {len(paths)}")
     lines.append("")
     lines.append("== Routes with a difference (members per outcome; then the key paths that differ and for how many members)")
     for p in paths:
-        if p in same:
+        if p in same or not outcome[p]:
             continue
         lines.append(f"{p}  " + ", ".join(f"{k}: {v}" for k, v in sorted(outcome[p].items())))
         for d, c in where[p].most_common(MAX_PATHS):
             lines.append(f"    {c:4d}  {d}")
         if len(where[p]) > MAX_PATHS:
             lines.append(f"          and {len(where[p]) - MAX_PATHS} more paths")
+    lines.append("")
+    lines.append("== Lists where rows that tie on PHP's sort key are compared in any order (PHP gives them no order)")
+    lines += [f"{p}  " + ", ".join(sorted(TIES[p])) for p in sorted(TIES) if p in paths]
+    lines.append("")
+    lines.append("== Routes with no row in the copy to make a path from")
+    lines += empty
+    lines.append("")
+    lines.append("== Not compared (the reason)")
+    lines += [f"{p}  {why}" for p, why in sorted(NOT_COMPARED.items())]
     lines.append("")
     lines.append("== By role id: request pairs equal / different")
     for role in sorted(by_role):
@@ -187,7 +328,7 @@ def main() -> int:
     report.write_text("\n".join(lines) + "\n")
     print("\n".join(lines[:2]))
     print(f"report: {report.relative_to(ROOT)}")
-    return 0 if len(same) == len(paths) else 1
+    return 0 if len(same) + len(empty) == len(paths) else 1
 
 
 if __name__ == "__main__":

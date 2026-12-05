@@ -86,3 +86,12 @@ select pg_temp.expect('the three place name tables are copied',
     (select count(*) = 8 from platform.geo_countries) and (select count(*) = 10 from platform.geo_postal_codes) and (select count(*) = 32 from platform.geo_cities));
 select pg_temp.expect('a country keeps its accented name and its flag',
     (select name = 'Åland Islands' and has_postal_codes and postal_code_regex is null from platform.geo_countries where code = 'AX'));
+
+-- MCQ codes: trailing spaces are removed (MariaDB ignores them when it compares), so a copy still joins its standard MCQ
+select pg_temp.expect('no MCQ code ends with a space',
+    (select count(*) = 0 from assessment.standard_mcqs where code::text <> rtrim(code::text))
+    and (select count(*) = 0 from assessment.spot_quizzes where mcq_code::text <> rtrim(mcq_code::text)));
+select pg_temp.expect('the copy joins its standard MCQ',
+    (select count(*) = 1 from assessment.spot_quizzes q join assessment.standard_mcqs m on m.code = q.mcq_code where m.id = 960001 and q.mcq_code = 'S2-TRAIL-1'));
+select pg_temp.expect('the removed trailing spaces were counted',
+    (select count(*) = 2 from staging.report_detail where kind = 'trailing_spaces_removed' and row_count = 1));

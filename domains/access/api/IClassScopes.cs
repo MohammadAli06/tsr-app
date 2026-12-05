@@ -16,6 +16,12 @@ public interface IClassScopes
 
     /// <summary>Every active class: what a class access rule is matched against.</summary>
     Task<IReadOnlyList<ClassFacts>> ActiveClassesAsync(CancellationToken ct);
+
+    /// <summary>PHP's older enrolment counts for GET /user/permissions: every class_students row of the member counted as PHP does (status 'A' rows, removed ones and inactive classes included, and the MCQ flag on any row; not the active, current set of <see cref="MembershipsAsync"/>).</summary>
+    Task<(int ClassCount, bool McqAdmin)> EnrolmentStatsAsync(int token, CancellationToken ct);
+
+    /// <summary>The cities and countries of the active classes of these genders, one value per MariaDB collation (accents, case and trailing spaces ignored), blanks dropped, at most 500 each, in the database's order.</summary>
+    Task<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)> OfferedPlacesAsync(IReadOnlyCollection<int> genders, CancellationToken ct);
 }
 
 /// <summary>Active class ids for one member (PHP: classes.teacher, class_students.mcq_admin, class_students.status).</summary>
@@ -34,4 +40,8 @@ internal sealed class NoClasses : IClassScopes
 
     public Task<IReadOnlyList<ClassFacts>> ActiveClassesAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ClassFacts>>([]);
+
+    public Task<(int ClassCount, bool McqAdmin)> EnrolmentStatsAsync(int token, CancellationToken ct) => Task.FromResult((0, false));
+
+    public Task<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)> OfferedPlacesAsync(IReadOnlyCollection<int> genders, CancellationToken ct) => Task.FromResult<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)>(([], []));
 }

@@ -275,6 +275,10 @@ public sealed class PermissionsRevisionHeaderTests
         public Task<ClassFacts?> ActiveClassAsync(int classId, CancellationToken ct) => Task.FromResult<ClassFacts?>(null);
 
         public Task<IReadOnlyList<ClassFacts>> ActiveClassesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ClassFacts>>([]);
+
+        public Task<(int ClassCount, bool McqAdmin)> EnrolmentStatsAsync(int ofToken, CancellationToken ct) => Task.FromResult((0, false));
+
+        public Task<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)> OfferedPlacesAsync(IReadOnlyCollection<int> genders, CancellationToken ct) => Task.FromResult<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)>(([], []));
     }
 
     /// <summary>

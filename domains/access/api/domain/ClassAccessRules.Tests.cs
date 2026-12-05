@@ -148,10 +148,9 @@ public sealed class ClassAccessRulesTests
             Class(3, 1, "pune", null, 1),
         };
 
-        Assert.That(ClassAccessRules.Cities(classes, [1]), Is.EqualTo(Expect.List("Pune")));
-        Assert.That(ClassAccessRules.Cities(classes, [1, 2]), Is.EqualTo(Expect.List("Mumbai", "Pune")));
         Assert.That(ClassAccessRules.Tags(classes, [1]), Is.EqualTo(Expect.List("Quran")));
-        Assert.That(ClassAccessRules.Countries(classes, [2]), Is.EqualTo(Expect.List("India")));
+        Assert.That(ClassAccessRules.Tags(classes, [2]), Is.EqualTo(Expect.List("Hifz")));
+        Assert.That(ClassAccessRules.Places(["Pune", "Mumbai", "pune"]), Is.EqualTo(Expect.List("Mumbai", "Pune")));
     }
 
     [Test]

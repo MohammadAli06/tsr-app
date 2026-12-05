@@ -60,7 +60,7 @@ internal static class ManageScoresSlice
                 join membership.v_members m on m.token = r.token
                 where r.spot_quiz_id = {quiz.Id}
                 group by m.name
-                order by max(r.created_at) desc, m.name
+                order by max(r.created_at) desc, rtrim(m.name::text) collate "geo_ci_ai" nulls first
                 limit {MaxRows}
                 """,
             row => new Row(row.Text("Name"), row.InstantOrNull("Submitted"), row.Int("Correct"), row.Int("Outof")),

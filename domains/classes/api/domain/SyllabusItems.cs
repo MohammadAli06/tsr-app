@@ -73,7 +73,7 @@ internal static class SyllabusItems
                        created_at as "CreatedAt", modified_at as "ModifiedAt"
                 from classes.syllabus
                 where level_id = {levelId} and is_active = 1 and deleted_at is null
-                order by sort_order nulls first, subject_name
+                order by sort_order nulls first, rtrim(subject_name::text) collate "geo_ci_ai" nulls first
                 limit {MaxRows}
                 """,
             ReadRow,
@@ -91,7 +91,7 @@ internal static class SyllabusItems
                        created_at as "CreatedAt", modified_at as "ModifiedAt"
                 from classes.syllabus
                 where deleted_at is null and ({includeInactive} or is_active = 1)
-                order by sort_order nulls first, subject_name
+                order by sort_order nulls first, rtrim(subject_name::text) collate "geo_ci_ai" nulls first
                 limit {MaxRows}
                 """,
             ReadRow,

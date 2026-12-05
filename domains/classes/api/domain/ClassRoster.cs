@@ -68,7 +68,7 @@ internal static class ClassRoster
             join identity.v_users u on u.id = m.user_id
             where cs.removed_at is null and cs.status = 'A' and cs.class_id = {classId}
             group by m.user_id, m.name, m.token, u.email, m.mobile, u.has_firebase_link, u.has_signed_in
-            order by m.name, m.token
+            order by rtrim(m.name::text) collate "geo_ci_ai" nulls first, m.token
             limit {MaxRows}
             """,
             ReadStudent,
@@ -128,7 +128,7 @@ internal static class ClassRoster
               and coalesce(cs.removed_reason, '') not like 'Transfer to class #%'
               and coalesce(cs.removed_reason, '') not like 'Promotion to class #%'
               and coalesce(cs.removed_reason, '') not like 'Demotion to class #%'
-            order by m.name, m.token
+            order by rtrim(m.name::text) collate "geo_ci_ai" nulls first, m.token
             limit {MaxRows}
             """,
             row => new Removed(
@@ -148,7 +148,7 @@ internal static class ClassRoster
             from membership.v_members m
             join identity.v_users u on u.id = m.user_id
             where m.token in (select r.token from assessment.v_quiz_results r where r.class_id = {classId})
-            order by m.name, m.token
+            order by rtrim(m.name::text) collate "geo_ci_ai" nulls first, m.token
             limit {MaxRows}
             """,
             row => new Candidate(row.Int("Token"), row.TextOrNull("Name"), row.TextOrNull("Email"), row.TextOrNull("Mobile")),

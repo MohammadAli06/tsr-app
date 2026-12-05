@@ -482,5 +482,9 @@ internal sealed class UnreadableClasses(int token, bool wrapped = false) : IClas
 
     public Task<IReadOnlyList<ClassFacts>> ActiveClassesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ClassFacts>>([]);
 
+    public Task<(int ClassCount, bool McqAdmin)> EnrolmentStatsAsync(int ofToken, CancellationToken ct) => Task.FromResult((0, false));
+
+    public Task<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)> OfferedPlacesAsync(IReadOnlyCollection<int> genders, CancellationToken ct) => Task.FromResult<(IReadOnlyList<string> Cities, IReadOnlyList<string> Countries)>(([], []));
+
     private sealed class StorageDown() : System.Data.Common.DbException("storage is down");
 }
