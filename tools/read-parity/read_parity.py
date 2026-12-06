@@ -60,9 +60,9 @@ FILE_ANY_ORDER = {
     "/reports/quran-leaderboard/download": "the rank, as /reports/quran-leaderboard",
 }
 SERIAL_COLUMN = "Sr. No."
-# Columns whose trailing spaces the data load removed on purpose (tools/data-load/sql/70-assessment.sql: MariaDB joins the MCQ
-# codes ignoring them, PostgreSQL does not): compared without trailing spaces.
-TRIMMED_COLUMNS = {"/reports/mcq-adherence/download-all": {"MCQ Code"}}
+# Columns of a file, and key paths of a JSON answer, whose trailing spaces the data load removed on purpose
+# (tools/data-load/sql/70-assessment.sql: MariaDB joins the MCQ codes ignoring them, PostgreSQL does not): compared without them.
+TRIMMED_COLUMNS = {"/reports/mcq-adherence/download-all": {"MCQ Code"}, "/classes/{class_id}/mcq/standard": {"$.topics[].subjects[].quizzes[].code"}}
 # Files with a pair of columns per topic, where two topics that differ only by a trailing space are one group to MariaDB and
 # PHP shows whichever spelling the database read first: PHP's own file changes between two identical requests (seen 5 Dec
 # 2026: 35 and 37 columns). Such columns are added together before the files are compared.
@@ -391,14 +391,15 @@ def _ties_aligned(a: list, b: list, key, cut: bool) -> tuple[list, list]:
     return a2, b2
 
 
-def diff_paths(a, b, at: str = "$", ties: dict | None = None) -> list[str]:
-    """The JSON key paths where two documents differ. Array indexes are written [] and values are never included."""
+def diff_paths(a, b, at: str = "$", ties: dict | None = None, trimmed: set[str] | None = None) -> list[str]:
+    """The JSON key paths where two documents differ. Array indexes are written [] and values are never included.
+    A text at a key path in trimmed is compared without its trailing spaces."""
     if type(a) is not type(b):
         return [f"{at} (type)"]
     if isinstance(a, dict):
         found = [f"{at}.{k} (only {'PHP' if k in a else 'new'})" for k in sorted(a.keys() ^ b.keys())]
         for k in sorted((a.keys() & b.keys()) - IGNORED_KEYS):
-            found += diff_paths(a[k], b[k], f"{at}.{k}", ties)
+            found += diff_paths(a[k], b[k], f"{at}.{k}", ties, trimmed)
         return found
     if isinstance(a, list):
         b = [x for x in b if not _new_only(x)]
@@ -413,8 +414,10 @@ def diff_paths(a, b, at: str = "$", ties: dict | None = None) -> list[str]:
         if a2 is not a:
             found.append(f"{at}[] (order)")
         for x, y in zip(a2, b2):
-            found += diff_paths(x, y, f"{at}[]", ties)
+            found += diff_paths(x, y, f"{at}[]", ties, trimmed)
         return found
+    if trimmed and at in trimmed and isinstance(a, str):
+        a, b = a.rstrip(), b.rstrip()
     return [] if a == b else [at]
 
 
@@ -610,7 +613,7 @@ def compare(php: tuple[int, bytes, str], new: tuple[int, bytes, str], ties: dict
     except ValueError:
         same = hashlib.sha256(php[1]).digest() == hashlib.sha256(new[1]).digest()
         return (f"equal {php[0]}" if same else "body (not JSON)"), []
-    paths = sorted(set(diff_paths(a, b, ties=ties)))
+    paths = sorted(set(diff_paths(a, b, ties=ties, trimmed=trimmed)))
     return (f"equal {php[0]}" if not paths else "body"), paths
 
 
@@ -701,7 +704,7 @@ def main() -> int:
     lines.append("== Files whose rows are compared in any order, without the serial number (PHP's sort key leaves ties; the key)")
     lines += [f"{p}  {why}" for p, why in sorted(FILE_ANY_ORDER.items()) if p in paths]
     lines.append("")
-    lines.append("== File columns compared without trailing spaces (the data load removes them on purpose)")
+    lines.append("== File columns and JSON keys compared without trailing spaces (the data load removes them on purpose)")
     lines += [f"{p}  " + ", ".join(sorted(names)) for p, names in sorted(TRIMMED_COLUMNS.items()) if p in paths]
     lines.append("")
     lines.append("== Files whose topic columns that differ only by a trailing space are added together (PHP's own file changes between requests)")

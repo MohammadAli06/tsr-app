@@ -35,6 +35,11 @@ class DiffPaths(unittest.TestCase):
         self.assertEqual(rp.diff_paths({"items": [{"options": ["a", "b", "c"]}]}, {"items": [{"options": ["c", "a", "b"]}]}, ties=any_order), [])
         self.assertEqual(rp.diff_paths({"items": [{"options": ["a", "b"]}]}, {"items": [{"options": ["a", "x"]}]}, ties=any_order), ["$.items[].options[]"])
 
+    def test_a_key_the_data_load_trims_is_compared_without_trailing_spaces_only(self):
+        keys = {"$.quizzes[].code"}
+        self.assertEqual(rp.diff_paths({"quizzes": [{"code": "A1 ", "name": "n "}]}, {"quizzes": [{"code": "A1", "name": "n"}]}, trimmed=keys), ["$.quizzes[].name"])
+        self.assertEqual(rp.diff_paths({"quizzes": [{"code": " A1"}]}, {"quizzes": [{"code": "A1"}]}, trimmed=keys), ["$.quizzes[].code"])
+
     def test_a_tied_row_with_another_value_is_still_a_difference(self):
         found = rp.diff_paths({"rows": [{"id": 1, "score": 9, "n": "a"}, {"id": 2, "score": 9, "n": "b"}]},
                               {"rows": [{"id": 2, "score": 9, "n": "b"}, {"id": 1, "score": 9, "n": "X"}]}, ties=KEY)
