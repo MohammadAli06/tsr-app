@@ -153,15 +153,37 @@ the 200 answers of the class routes rose several times (a class: 13 to 58; its s
 | Finding | Where | Outcome |
 |---|---|---|
 | **A standard MCQ missing from a class's list: a real gap.** Five questions hold their MCQ's code with trailing spaces; MariaDB's `=` ignores them, so PHP counts them under the MCQ, and this API's join found no question for one MCQ and left it out | `/classes/{class_id}/mcq/standard`, 1 class | Fixed in the data load: `standard_mcq_questions.mcq_code` loses trailing spaces, as the two other code columns already did (`tools/data-load/sql/70-assessment.sql`; proof `test/prove-synthetic.sh`). **Not yet applied to the dev database** |
-| **The order of codes with a hyphen: a real gap.** `utf8mb4_unicode_520_ci` puts a hyphen before a digit; the database's default order ignores it, so two MCQs of one subject came the other way round | `/classes/{class_id}/mcq/standard`, 5 requests | Fixed: the slice orders by `rtrim(code) collate "geo_ci_ai"` (`db/tests/AssessmentA2Tests.cs`). **Not yet on the dev stack** |
+| **The order of codes with a hyphen: a real gap.** `utf8mb4_unicode_520_ci` puts a hyphen before a digit; the database's default order ignores it, so two MCQs of one subject came the other way round | `/classes/{class_id}/mcq/standard`, 5 requests | Fixed: the slice orders by `rtrim(code) collate "geo_ci_ai"` (`db/tests/AssessmentA2Tests.cs`). |
 | Two members of one name | `/classes/{class_id}/manage` (`$.mcqStudents`), `/admin/transfers/classes/{class_id}/students` | Not a gap: PHP sorts by the name alone. Tool rule (`TIES`) |
 | Two answers in the same second | `/mcq/manage/{quiz_id}/scores`, 1 request, not on every run | Not a gap: PHP sorts by the time alone. Tool rule |
 | A question's options | `/mcq/quizzes/{quiz_id}/questions`, 25 requests | Not a gap: both sides shuffle them on every request. Tool rule: the options are compared in any order |
 
-After the tool rules, 57 of 58 routes are equal for every member; the one left is the standard list, whose two fixes are not
-on the dev stack yet. Checks: `dotnet build TsrApp.slnx` clean; `dotnet test db/tests` 1,939 pass; `dotnet test
-domains/assessment/api/tests` 201 pass; `tools/assessment-contract.sh test` on lane 5: 22 files, no failure; the data-load proof
-passes on a throwaway synthetic database; the tool's own tests: 50 pass.
+After the tool rules, 57 of 58 routes were equal for every member; the one left was the standard list. Checks: `dotnet build
+TsrApp.slnx` clean; `dotnet test db/tests` 1,939 pass; `dotnet test domains/assessment/api/tests` 201 pass;
+`tools/assessment-contract.sh test` on lane 5: 22 files, no failure; the data-load proof passes on a throwaway synthetic database.
+
+### The confirming run (6 Dec 2026, both fixes on the dev stack)
+
+The dev stack was updated to `develop` at `35abfb8` (PR 213) and the five question codes were trimmed in its database; the PHP copy
+got PHP's quiz migration and the two files of tsr-account `8664d420`. The whole replay ran again with the callers' own paths
+(`--per-role 8 --per-group 2 --own-paths`: 132 GET and 3 POST routes, 729 requests, 44 members). The standard list is equal for
+every member. **130 of 135 routes were equal for all 44 members; none of the five differences is a gap:**
+
+| Difference | Requests | Why it is not a gap |
+|---|---|---|
+| `/me/calendar`, `$.server_time` | 1 | The clock: the two sides answered in different seconds |
+| `/reports/mcq-adherence/download-all`, `/reports/registrations`: 200 on PHP, 500 here | 1 each | The API's log shows two database read timeouts, at a time when the machine was also building and running iOS simulators. Equal for every member when the report routes ran again alone |
+| `/reports/pending/download`, `/reports/summary/download`: 401 on one side | 1 each | The sign-in emulator did not answer in time (`emulator unavailable` in the log). Equal in the second run |
+
+The second run (`--only /reports/`, 38 routes, the same 44 members): 36 of 38 equal. One request was again a 401 from the emulator
+(`/reports/mcq-summary/{class_id}/download`). On `/reports/mcq-summary/download-all` 3 requests differed in cells: PHP's own file is
+not the same on six identical requests for one range of dates (35 or 37 columns), and this API's is (37 columns each time).
+
+A new tool rule from this run: a JSON key is compared without trailing spaces where the data load removes them (an MCQ code PHP
+shows with a trailing space). The tool's own tests: 51 pass.
+
+What the run showed that is not parity: under load the API answers 500 on a database read timeout, and 401 when the sign-in
+emulator is slow. The emulator is not part of production; the read timeout is a question for check 6 (the load test).
 
 Open, found on the way:
 
