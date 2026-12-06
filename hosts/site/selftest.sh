@@ -32,6 +32,10 @@ check /articles/importance-reality-awaiting-intezaar-imam-mahdi 301 'Location: /
 check /articles/importance-reality-awaiting-intezaar-imam-mahdi/ 301 'Location: /articles/importance-virtue-awaiting-intezaar-imam-mahdi/'
 check /real-slug 301 'Location: /articles/real-slug/'
 check /real-slug/ 301 'Location: /articles/real-slug/'
+check /join/ABC123 307 'Location: https://account.thestrongrope.com/join/ABC123'
+check '/mcq/q-1_x?a=1' 307 'Location: https://account.thestrongrope.com/mcq/q-1_x?a=1'
+check /join/ 404 'stand-in not-found page'
+check /join/a/b 404 'stand-in not-found page'
 check /.well-known/apple-app-site-association 200 'Content-Type: application/json'
 
 # What exists keeps working; what does not exist is still the site's own 404 page.
