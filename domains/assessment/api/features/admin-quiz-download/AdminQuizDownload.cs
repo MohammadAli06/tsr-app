@@ -13,7 +13,7 @@ namespace Tsr.Assessment.Api.Features.AdminQuizDownload;
 
 // Slice: POST /admin/quiz/download -> read every episode's responses from the quiz's responses sheet and rebuild the participants, the quiz day, the timestamps and the scoreboard. Contract: spec/api.yaml.
 // PHP: routes/quiz_admin.php route_admin_quiz_download (:264), QuizAdminModel downloadAll / download / buildScoreboard (models/quizadmin.php:~620, 997-1087). Order: quiz:admin (403); settings loaded (409 "The quiz settings have not been loaded yet. Refresh them first.");
-// the lock (409 "Another quiz admin action is running. Try again in a moment."); then per episode 1..total_quizzes the range "Form Responses <i>!<response_range>" of the sheet named by <mode>responses_sheet_id (mode live: no prefix, else "<mode>_"),
+// the lock (409 "Another quiz admin action is running. Try again in a moment."); then per episode 1..total_quizzes (a Grand quiz: episode 1 only, whatever total_quizzes was left at by a Mega cycle; its sheet has one responses tab) the range "Form Responses <i>!<response_range>" of the sheet named by <mode>responses_sheet_id (mode live: no prefix, else "<mode>_"),
 // ALL read before anything is written; a failed read (including no credential) is 502 "Episode <i> could not be read from the sheet. Nothing was changed.". A row counts when it has more cells than response_score_column; its token is the cell
 // at response_token_column and its score the cell at response_score_column. quiz_day is the number of episodes with at least one row. With quiz day 0 only the participants, the day and the timestamps are saved; otherwise the scoreboard is rebuilt from the
 // feasibility rules (domain/QuizEligibility.cs). A row whose number was retired by an extra-student link is saved as the member's (domain/LinkedTokens.cs). A Mega quiz honours today_override for its timestamps, a Grand quiz does not. Event: assessment.quiz_state_changed {action: download}.
@@ -48,7 +48,8 @@ internal static partial class AdminQuizDownloadSlice
         }
 
         var log = loggers.CreateLogger("Tsr.Assessment.Api.AdminQuizDownload");
-        var (participants, failedEpisode) = await ReadAllAsync(sheets, settings, log, ct);
+        var episodes = settings.IsMega ? settings.TotalQuizzes : 1;
+        var (participants, failedEpisode) = await ReadAllAsync(sheets, settings, episodes, log, ct);
         if (failedEpisode > 0)
         {
             return Problem.Detail(StatusCodes.Status502BadGateway, $"Episode {failedEpisode} could not be read from the sheet. Nothing was changed.");
@@ -66,7 +67,7 @@ internal static partial class AdminQuizDownloadSlice
         }
 
         timestamps["scoreboard_downloaded_at"] = QuizAdmin.Stamp(curTime);
-        timestamps["download_summary"] = new JsonObject { ["by_day"] = summary, ["completed_days"] = day, ["total_quizzes"] = settings.TotalQuizzes };
+        timestamps["download_summary"] = new JsonObject { ["by_day"] = summary, ["completed_days"] = day, ["total_quizzes"] = episodes };
         var document = ParticipantsDocument(participants);
         LinkedTokens.WithLinkedTokens(document, await LinkedTokens.ResolveAsync(tx, LinkedTokens.TokensOf(document), ct));
         await QuizStateStore.SaveAsync(tx, QuizStateStore.Participants, document, clock, ct);
@@ -107,14 +108,14 @@ internal static partial class AdminQuizDownloadSlice
 
     /// <summary>Every episode's rows, or the first episode that could not be read (nothing is written until all are read).</summary>
     private static async Task<(IReadOnlyDictionary<int, List<Submission>> Participants, int FailedEpisode)> ReadAllAsync(
-        ISheets sheets, QuizSettings settings, ILogger log, CancellationToken ct)
+        ISheets sheets, QuizSettings settings, int episodes, ILogger log, CancellationToken ct)
     {
         var prefix = settings.ModePrefix();
         var sheetId = settings.Str(prefix + "responses_sheet_id");
         var tokenColumn = (int)Math.Clamp(settings.Int("response_token_column"), 0, int.MaxValue);
         var scoreColumn = (int)Math.Clamp(settings.Int("response_score_column"), 0, int.MaxValue);
         var participants = new SortedDictionary<int, List<Submission>>();
-        for (var episode = 1; episode <= settings.TotalQuizzes; episode++)
+        for (var episode = 1; episode <= episodes; episode++)
         {
             if (string.IsNullOrWhiteSpace(sheetId))
             {

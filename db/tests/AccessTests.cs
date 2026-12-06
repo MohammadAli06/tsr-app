@@ -53,7 +53,7 @@ public sealed class AccessTests
         Assert.That(await CountAsync("access.permissions where name = 'quiz:reset:all'"), Is.EqualTo(1));
     }
 
-    [TestCase(1, 41)]
+    [TestCase(1, 43)]
     [TestCase(3, 20)]
     [TestCase(4, 20)]
     [TestCase(5, 15)]
@@ -91,9 +91,10 @@ public sealed class AccessTests
     }
 
     [Test]
-    public async Task Quiz_admin_and_quiz_reset_are_granted_to_no_role()
+    public async Task Quiz_admin_and_quiz_reset_are_granted_to_the_super_admin_role_and_no_other()
     {
-        Assert.That(await CountAsync("access.role_permissions where permission in ('quiz:admin:all', 'quiz:reset:all')"), Is.EqualTo(0));
+        Assert.That(await CountAsync("access.role_permissions where permission in ('quiz:admin:all', 'quiz:reset:all')"), Is.EqualTo(2));
+        Assert.That(await CountAsync("access.role_permissions where roleid = 1 and permission in ('quiz:admin:all', 'quiz:reset:all')"), Is.EqualTo(2));
     }
 
     [Test]
@@ -121,7 +122,7 @@ public sealed class AccessTests
         var access = await ForUserAsync(900102);
 
         Assert.That(access.Permissions, Does.Contain("feedback:review:all").And.Contain("classes:read:all").And.Contain("profile:read:self"));
-        Assert.That(access.Permissions, Does.Not.Contain("quiz:admin:all"));
+        Assert.That(access.Permissions, Does.Contain("quiz:admin:all").And.Contain("quiz:reset:all"));
     }
 
     [Test]

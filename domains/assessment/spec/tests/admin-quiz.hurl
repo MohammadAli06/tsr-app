@@ -1,5 +1,5 @@
 # GET /admin/quiz contract: the quiz competition overview, with no settings loaded and no cycle data. Runs against any implementation.
-# Variables: base_url and auth_sheets_<alias> (tools/contract-sheets.sh). Fixtures: db/synthetic/sheets-fixtures.sql (no role holds quiz:admin or quiz:reset: the quiz members hold named grants).
+# Variables: base_url and auth_sheets_<alias> (tools/contract-sheets.sh). Fixtures: db/synthetic/sheets-fixtures.sql (only the super admin role holds quiz:admin and quiz:reset; the quiz members hold named grants).
 # Reads only, takes no lock. The other admin-quiz files never load settings (no Google), so the overview stays the empty one.
 
 # 1. Without sign-in: 401
@@ -8,16 +8,12 @@ HTTP 401
 [Asserts]
 jsonpath "$.detail" == "Not authenticated"
 
-# 2. Who may not: no grant, a super admin (holds standard-mcqs:update, not quiz:admin), a gender admin, quiz:reset alone, standard-mcqs alone, a revoked quiz:admin
+# 2. Who may not: no grant, a gender admin, quiz:reset alone, standard-mcqs alone, a revoked quiz:admin
 GET {{base_url}}/admin/quiz
 Authorization: {{auth_sheets_plain}}
 HTTP 403
 [Asserts]
 jsonpath "$.detail" == "You do not have permission to do that"
-
-GET {{base_url}}/admin/quiz
-Authorization: {{auth_sheets_super}}
-HTTP 403
 
 GET {{base_url}}/admin/quiz
 Authorization: {{auth_sheets_gents}}
@@ -34,6 +30,13 @@ HTTP 403
 GET {{base_url}}/admin/quiz
 Authorization: {{auth_sheets_revoked}}
 HTTP 403
+
+# 2a. A super admin holds quiz:admin and quiz:reset through the role
+GET {{base_url}}/admin/quiz
+Authorization: {{auth_sheets_super}}
+HTTP 200
+[Asserts]
+jsonpath "$.can_reset" == true
 
 # 3. The overview with an empty state: nothing loaded, nothing downloaded, nothing drawn; can_reset follows quiz:reset
 GET {{base_url}}/admin/quiz

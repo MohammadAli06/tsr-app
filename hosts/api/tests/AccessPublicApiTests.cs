@@ -74,6 +74,7 @@ public sealed class AccessPublicApiTests
         "TYPE LinkAndDesktopAppPermissions",
         "TYPE Permissions",
         "TYPE PublishLinkBlockers",
+        "TYPE QuizSuperAdminRoleGrant",
         "TYPE Reach",
         "TYPE SearchReach",
         "TYPE SearchReportPermission",

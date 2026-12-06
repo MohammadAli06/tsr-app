@@ -159,16 +159,27 @@ public sealed class PermissionsRevisionHeaderTests
     [Test]
     public async Task A_request_that_changes_the_callers_own_permissions_carries_the_revision_from_before_the_change()
     {
-        var before = await RevisionOfAsync(Admin);
-        var grantId = await TestDatabase.ScalarAsync<int>(
-            "select g.id from access.user_permissions g join identity.users u on u.id = g.user_id where u.token = 900702", TestDatabase.OwnerConnection);
+        // The super admin role holds every permission a grant can name, so the role's own quiz admin row is taken away for this test:
+        // only then does revoking the admin's named grant change what the admin holds.
+        const string RoleRow = "access.role_permissions where roleid = 1 and permission = 'quiz:admin:all'";
+        await TestDatabase.ExecuteAsync("delete from " + RoleRow);
+        try
+        {
+            var before = await RevisionOfAsync(Admin);
+            var grantId = await TestDatabase.ScalarAsync<int>(
+                "select g.id from access.user_permissions g join identity.users u on u.id = g.user_id where u.token = 900702", TestDatabase.OwnerConnection);
 
-        var revoke = await SendAsync(HttpMethod.Post, $"/admin/permissions/grants/{grantId}/revoke", Admin, """{"reason": "Done"}""");
-        var after = await RevisionOfAsync(Admin);
+            var revoke = await SendAsync(HttpMethod.Post, $"/admin/permissions/grants/{grantId}/revoke", Admin, """{"reason": "Done"}""");
+            var after = await RevisionOfAsync(Admin);
 
-        Assert.That(revoke.Status, Is.EqualTo(HttpStatusCode.OK), revoke.Body);
-        Assert.That(after, Is.Not.EqualTo(before));
-        Assert.That(revoke.Revision, Is.EqualTo(before));
+            Assert.That(revoke.Status, Is.EqualTo(HttpStatusCode.OK), revoke.Body);
+            Assert.That(after, Is.Not.EqualTo(before));
+            Assert.That(revoke.Revision, Is.EqualTo(before));
+        }
+        finally
+        {
+            await TestDatabase.ExecuteAsync("insert into access.role_permissions (roleid, permission) values (1, 'quiz:admin:all')");
+        }
     }
 
     [TestCase(false)]

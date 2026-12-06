@@ -14,12 +14,6 @@ HTTP 200
 [Asserts]
 jsonpath "$.granted" count == 0
 
-GET {{base_url}}/me/permissions
-Authorization: {{auth_grants_925002}}
-HTTP 200
-[Asserts]
-jsonpath "$.permissions" not contains "quiz:admin:all"
-
 # Without the permission, a grant to oneself is still the 403 of the permission check
 POST {{base_url}}/admin/permissions/members/925008/grants
 Authorization: {{auth_grants_925008}}
