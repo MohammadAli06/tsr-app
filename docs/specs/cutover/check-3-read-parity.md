@@ -118,10 +118,27 @@ sheet but saves the scoreboard, so it is one of the 64. The tool sends each rout
 After the fix all three routes are equal for the 13 members. Checks: `dotnet build TsrApp.slnx` clean; `dotnet test
 domains/access/api/tests` 151 pass; `tools/access-contract.sh test` on lane 1: no failed file; the tool's own tests: 41 pass.
 
+## Sixth run, 6 Dec 2026: 44 members, with members chosen for irregular data
+
+`uv run --with openpyxl python tools/read-parity/read_parity.py --per-role 8 --per-group 2`: up to 8 members of each role (25 over
+the 5 roles that hold members) and up to 2 of each of ten irregular groups (19: a teacher, in 3 or more classes, in no class,
+removed from every class, a class helper, a parent, a child, with a permission grant, with a class access rule, asked for
+deletion; `IRREGULAR` in `read_parity.py`). 132 GET routes and the 3 POST routes that only read, 732 requests a member.
+Both sides ran the code of 5 Dec (PHP 1.8.0; this API before PR 209), on the same copy.
+
+**No status code differs. 133 of 135 routes are equal for all 44 members, and every request of the 19 irregular members is
+equal.** The two that differed, 3 request pairs of 32,208:
+
+| Finding | Where | Outcome |
+|---|---|---|
+| **A no-break space in a name.** Two names that differ only by a space and a no-break space tie in both databases (`utf8mb4_unicode_520_ci` and `geo_ci_ai`, asked with made-up text), so either side may give them in either order; the tool's key told them apart | `/admin/donors`, 2 members | Not a gap. Tool rule: the name key reads a no-break space as a space. Three more replays of the route: equal |
+| **PHP's own file changes between identical requests.** Six identical requests gave PHP three different files (35 and 37 columns) and this API one; the columns added together (fourth run) cover most of PHP's variants, not all | `/reports/mcq-summary/download-all` with one range of dates, 1 request of 396; a second replay of the route had 3, a third none | Not a gap: this API's file is the same every time. Left as it is in the tool |
+
+The tool's own tests: 44 pass.
+
 ## Not covered yet
 
 - Four routes that need a live code or a fixed slug (named in the report), and callers chosen for the path: the paths are random rows, so most answers are a refusal, equal on both sides.
-- More members per role, and members chosen for irregular data (no class, many classes, a child, a deleted account).
 - Search with a query: PHP's search engine is not part of this setup. The values tried for a query parameter are few (two ranges of dates, two genders, one class, one level) and the same for every member.
 - A PDF is compared by its status and kind of content only, and where PHP fails there is nothing to compare with.
 

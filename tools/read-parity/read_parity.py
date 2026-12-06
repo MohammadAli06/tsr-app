@@ -4,7 +4,7 @@ Both sides must hold the same data: PHP answers from a copy of the real database
 the dev stack loaded from the same source. THE DATA IS REAL: this tool prints and writes counts, route paths and JSON key paths
 only. No value, name, email or token is printed, logged or written to a file; emails and tokens live in memory for the run.
 
-Usage: uv run python tools/read-parity/read_parity.py [--per-role N] [--routes FILE] [--only SUBSTRING] [--out DIR]
+Usage: uv run python tools/read-parity/read_parity.py [--per-role N] [--per-group N] [--routes FILE] [--only SUBSTRING] [--out DIR]
 """
 from __future__ import annotations
 
@@ -167,8 +167,9 @@ def _class_number(row: dict) -> tuple:
 
 
 def _name_key(row: dict) -> str:
-    """A name as MariaDB's collation compares it, nearly: without case, accents or trailing spaces."""
-    name = unicodedata.normalize("NFD", str(row.get("name") or ""))
+    """A name as MariaDB's collation compares it, nearly: without case, accents or trailing spaces, a no-break space as a space
+    (utf8mb4_unicode_520_ci and this side's "geo_ci_ai" both hold the two equal)."""
+    name = unicodedata.normalize("NFKD", str(row.get("name") or ""))
     return "".join(ch for ch in name if not unicodedata.combining(ch)).casefold().rstrip()
 
 
@@ -239,15 +240,40 @@ def _copy_rows(sql: str) -> list[list[str]]:
     return [line.split("\t") for line in out.splitlines() if line]
 
 
-def sample_members(per_role: int) -> list[tuple[int, str]]:
-    """(role id, email) for up to per_role members of each role, read from the copy. Kept in memory only."""
+# Members chosen for irregular data, beside the sample by role: the name of the group and the condition on users u that picks
+# its members. The report names the group only.
+IRREGULAR = {
+    "a teacher": "exists (select 1 from teachers t where t.token = u.token and t.status = 'A')",
+    "in 3 or more classes": "(select count(*) from class_students cs where cs.token_no = u.token and cs.status = 'A') >= 3",
+    "in no class": "u.roleid = 0 and not exists (select 1 from class_students cs where cs.token_no = u.token)",
+    "removed from every class": "exists (select 1 from class_students cs where cs.token_no = u.token) "
+                                "and not exists (select 1 from class_students cs where cs.token_no = u.token and cs.status = 'A')",
+    "a class helper": "exists (select 1 from class_students cs where cs.token_no = u.token and cs.status = 'A' and (cs.data_admin = 1 or cs.mcq_admin = 1 or cs.assignment_admin = 1))",
+    "a parent": "exists (select 1 from user_guardians g where g.parent_token = u.token)",
+    "a child": "exists (select 1 from user_guardians g where g.child_token = u.token)",
+    "with a permission grant": "exists (select 1 from user_permissions p where p.user_id = u.id and p.revoked_at is null)",
+    "with a class access rule": "exists (select 1 from class_access_rules r where r.token = u.token and r.revoked_at is null)",
+    "asked for deletion": "exists (select 1 from account_deletion_requests d where d.token = u.token)",
+}
+_ONE_ACCOUNT = "u.email is not null and u.email <> '' and u.token > 0 and (select count(*) from users d where d.email = u.email) = 1"
+
+
+def sample_members(per_role: int, per_group: int = 0, rows=None) -> list[tuple[str, str]]:
+    """(group, email) for up to per_role members of each role and per_group of each irregular group, each member once. In memory only."""
+    rows = rows or _copy_rows
     sql = (
         "select roleid, email from (select roleid, email, row_number() over (partition by roleid order by md5(concat(id, 'read-parity'))) rn "
-        "from users u where email is not null and email <> '' and token > 0 "
-        "and (select count(*) from users d where d.email = u.email) = 1) s "
-        f"where rn <= {int(per_role)} order by roleid, rn"
+        f"from users u where {_ONE_ACCOUNT}) s where rn <= {int(per_role)} order by roleid, rn"
     )
-    return [(int(row[0]), row[1]) for row in _copy_rows(sql) if len(row) == 2]
+    members = [(f"role {row[0]}", row[1]) for row in rows(sql) if len(row) == 2]
+    seen = {email for _, email in members}
+    for group, condition in IRREGULAR.items() if per_group > 0 else ():
+        # More rows than asked, so that a member already in the sample does not leave the group short.
+        found = rows(f"select u.email from users u where {_ONE_ACCOUNT} and {condition} order by md5(concat(u.id, 'read-parity')) limit {int(per_group) + len(seen)}")
+        new = [row[0] for row in found if row and row[0] not in seen][:per_group]
+        seen.update(new)
+        members += [(group, email) for email in new]
+    return members
 
 
 def routes(file: pathlib.Path, only: str | None) -> list[str]:
@@ -546,6 +572,7 @@ def compare(php: tuple[int, bytes, str], new: tuple[int, bytes, str], ties: dict
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--per-role", type=int, default=3)
+    ap.add_argument("--per-group", type=int, default=0, help="members of each irregular group (IRREGULAR), beside the sample by role")
     ap.add_argument("--routes", type=pathlib.Path, default=ROOT / "docs/specs/initial-build/operations.csv")
     ap.add_argument("--only", help="only routes whose path holds this text")
     ap.add_argument("--per-route", type=int, default=3, help="real paths tried for each route that has a path parameter")
@@ -558,7 +585,7 @@ def main() -> int:
 
     php = Side("PHP", args.php, 19198, "demo-readparity")
     new = Side("new API", args.new, 19099, "demo-tsr-app")
-    members = sample_members(args.per_role)
+    members = sample_members(args.per_role, args.per_group)
     paths = routes(args.routes, args.only)
     posts = {}
     if not args.no_post:
@@ -583,7 +610,7 @@ def main() -> int:
     paths = paths + [f"POST {p}" for p in posts]
     outcome: dict[str, Counter] = defaultdict(Counter)
     where: dict[str, Counter] = defaultdict(Counter)
-    by_role: dict[int, Counter] = defaultdict(Counter)
+    by_role: dict[str, Counter] = defaultdict(Counter)
     for n, (role, email) in enumerate(members, 1):
         tokens = php.token(email), new.token(email)
         for path in paths:
@@ -597,7 +624,7 @@ def main() -> int:
         print(f"member {n} of {len(members)} done", file=sys.stderr)
 
     requests = sum(len(v) for v in real_paths.values())
-    lines = [f"== Read parity: {gets} GET routes and {len(posts)} POST routes that only read ({requests} requests) x {len(members)} members ({len(Counter(r for r, _ in members))} roles). Counts and key paths only."]
+    lines = [f"== Read parity: {gets} GET routes and {len(posts)} POST routes that only read ({requests} requests) x {len(members)} members ({len(Counter(r for r, _ in members))} roles and groups). Counts and key paths only."]
     empty = [p for p in paths if not real_paths[p]]
     same = [p for p in paths if outcome[p] and all(k.startswith("equal") or k == PHP_FAILS for k in outcome[p])]
     lines.append(f"routes equal for every member: {len(same)} of {len(paths)}")
@@ -641,9 +668,9 @@ def main() -> int:
     lines.append("== Not compared (the reason)")
     lines += [f"{p}  {why}" for p, why in sorted(NOT_COMPARED.items())]
     lines.append("")
-    lines.append("== By role id: request pairs equal / different / failed by PHP")
-    for role in sorted(by_role):
-        lines.append(f"role {role}: {by_role[role]['equal']} / {by_role[role]['different']} / {by_role[role]['PHP fails']}")
+    lines.append("== By role id or irregular group: members; request pairs equal / different / failed by PHP")
+    for role in by_role:
+        lines.append(f"{role}: {sum(1 for r, _ in members if r == role)}; {by_role[role]['equal']} / {by_role[role]['different']} / {by_role[role]['PHP fails']}")
     lines.append("")
     lines.append("== Equal routes (members per status)")
     lines += [f"{p}  " + ", ".join(f"{k[6:]}: {v}" for k, v in sorted(outcome[p].items())) for p in same]
