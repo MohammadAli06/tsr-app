@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the Patrol journeys of hosts/app on an Android emulator against a lane stack. Called by tools/patrol-lane.sh
+# Runs the Patrol journeys of hosts/app on an Android emulator, or on an iOS simulator (TSR_PATROL_PLATFORM=ios), against a lane stack. Called by tools/patrol-lane.sh
 # (run, run-personas), which sets the environment below; not meant to be called by hand.
 # Usage: tools/patrol/run.sh journeys|personas [journey files, relative to hosts/app]
 #   With no files it runs every journey of the mode except the optional ones (OPTIONAL below).
@@ -15,9 +15,11 @@
 #   TSR_PATROL_ENROL_TOKEN_CMD     personas: prints the token of the registrant persona-reg.gentsplace@demo.invalid
 #   TSR_PATROL_LINK_TOKEN_CMD      personas: prints the token of persona-link.member@demo.invalid, or nothing when the
 #                                  fixture has no such member (the link-student journey then fails with its own message)
-# Optional: TSR_AVD_NAME (default tsr_test), TSR_PATROL_TIMEOUT (seconds a journey may take, default 1800).
+# Optional: TSR_AVD_NAME (default tsr_test), TSR_PATROL_TIMEOUT (seconds a journey may take, default 1800),
+#   TSR_PATROL_PLATFORM (android, the default, or ios), TSR_IOS_SIMULATOR (the simulator's name or UDID, default "iPhone 17").
+# On iOS the simulator shares this machine's loopback, so the app is told the lane's own ports and nothing is forwarded.
 # Adapted from tsr-account's scripts/patrol-android.sh and scripts/patrol-personas.sh (the lane case only).
-# Needs adb, jq, curl and patrol_cli. Prints no password and no row value.
+# Needs adb (Android) or Xcode's simctl (iOS), jq, curl and patrol_cli. Prints no password and no row value.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -27,6 +29,10 @@ shift
 case "$MODE" in journeys|personas) ;; *) echo "patrol-run: the mode is journeys or personas" >&2; exit 1 ;; esac
 
 AVD_NAME="${TSR_AVD_NAME:-tsr_test}"
+PLATFORM="${TSR_PATROL_PLATFORM:-android}"
+case "$PLATFORM" in android|ios) ;; *) echo "patrol-run: TSR_PATROL_PLATFORM is android or ios" >&2; exit 1 ;; esac
+IOS_SIMULATOR="${TSR_IOS_SIMULATOR:-iPhone 17}"
+BUNDLE_ID=com.thestrongrope
 TIMEOUT_SECS="${TSR_PATROL_TIMEOUT:-1800}"
 API="${TSR_PATROL_API_URL:?TSR_PATROL_API_URL not set}"
 if [[ ! "$API" =~ ^http://127\.0\.0\.1:([0-9]+)$ ]]; then
@@ -74,29 +80,40 @@ fi
 . "$ROOT/tools/patrol/emulator-lock.sh"
 # shellcheck source=tools/patrol/watchdog.sh
 . "$ROOT/tools/patrol/watchdog.sh"
-patrol_emulator_lock "$AVD_NAME"
+if [ "$PLATFORM" = ios ]; then patrol_emulator_lock "ios-${IOS_SIMULATOR// /-}"; else patrol_emulator_lock "$AVD_NAME"; fi
 trap patrol_emulator_unlock EXIT
 # Bash skips the EXIT trap when a signal kills it; an ordinary exit makes Ctrl-C clean up too.
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-if [ -z "$(adb devices | sed '1d' | grep -w device || true)" ]; then
-  echo "no device attached; booting $AVD_NAME"
-  "${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}/emulator/emulator" -avd "$AVD_NAME" -no-snapshot-save > /dev/null 2>&1 &
-fi
-adb wait-for-device
-# The device answers adb before Android has finished booting; an install then fails now and again.
-BOOT_WAITED=0
-until [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = "1" ]; do
-  [ "$BOOT_WAITED" -lt 600 ] || { echo "patrol-run: the emulator did not finish booting in 10 minutes" >&2; exit 1; }
-  sleep 2; BOOT_WAITED=$((BOOT_WAITED + 2))
-done
-adb reverse "tcp:$API_PORT" "tcp:$API_PORT"
-adb reverse tcp:9099 "tcp:$AUTH_EMULATOR_PORT"
+AUTH_HOST="127.0.0.1:9099"
+if [ "$PLATFORM" = ios ]; then
+  # The first simulator of that name (two runtimes may each have one: give the UDID to choose); `simctl boot` fails on one
+  # that is already booted, which is fine.
+  DEVICE="$(xcrun simctl list devices available -j | jq -r --arg n "$IOS_SIMULATOR" '[.devices[][] | select(.name == $n or .udid == $n)][0].udid // empty')"
+  [ -n "$DEVICE" ] || { echo "patrol-run: no available iOS simulator named $IOS_SIMULATOR" >&2; exit 1; }
+  xcrun simctl boot "$DEVICE" 2> /dev/null || true
+  xcrun simctl bootstatus "$DEVICE" > /dev/null
+  AUTH_HOST="127.0.0.1:$AUTH_EMULATOR_PORT"
+else
+  if [ -z "$(adb devices | sed '1d' | grep -w device || true)" ]; then
+    echo "no device attached; booting $AVD_NAME"
+    "${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}/emulator/emulator" -avd "$AVD_NAME" -no-snapshot-save > /dev/null 2>&1 &
+  fi
+  adb wait-for-device
+  # The device answers adb before Android has finished booting; an install then fails now and again.
+  BOOT_WAITED=0
+  until [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = "1" ]; do
+    [ "$BOOT_WAITED" -lt 600 ] || { echo "patrol-run: the emulator did not finish booting in 10 minutes" >&2; exit 1; }
+    sleep 2; BOOT_WAITED=$((BOOT_WAITED + 2))
+  done
+  adb reverse "tcp:$API_PORT" "tcp:$API_PORT"
+  adb reverse tcp:9099 "tcp:$AUTH_EMULATOR_PORT"
 
-# Without a named device patrol_cli asks which one, and with no terminal it asks for ever.
-DEVICE="$(adb devices | sed '1d' | grep -w device | head -1 | cut -f1)"
-[ -n "$DEVICE" ] || { echo "patrol-run: no adb device after boot" >&2; exit 1; }
+  # Without a named device patrol_cli asks which one, and with no terminal it asks for ever.
+  DEVICE="$(adb devices | sed '1d' | grep -w device | head -1 | cut -f1)"
+  [ -n "$DEVICE" ] || { echo "patrol-run: no adb device after boot" >&2; exit 1; }
+fi
 echo "running on $DEVICE"
 
 # persona_super_admin_whatsapp_link_test needs a WhatsApp sender.
@@ -159,6 +176,7 @@ probe() {
 # hosts for it and a tapped link opens the browser. Approving the domains is what a member does under "Open by default";
 # patrol reinstalls the app on every run, which wipes the approval, so it is applied again until the journey ends.
 approve_links_until_killed() {
+  [ "$PLATFORM" = android ] || return 0
   while true; do
     adb shell pm set-app-links --package com.thestrongrope 2 all > /dev/null 2>&1 || true
     sleep 1
@@ -167,7 +185,7 @@ approve_links_until_killed() {
 
 run_one() {
   local status=0 approver
-  local defines=(--dart-define "TSR_API_BASE_URL=$API" --dart-define "TSR_AUTH_EMULATOR_HOST=127.0.0.1:9099")
+  local defines=(--dart-define "TSR_API_BASE_URL=$API" --dart-define "TSR_AUTH_EMULATOR_HOST=$AUTH_HOST")
   if [ "$MODE" = personas ]; then
     defines+=(--dart-define "TSR_PERSONA_PASSWORD=$TSR_PERSONA_PASSWORD" --dart-define "TSR_PERSONA_ENROL_TOKEN=$ENROL_TOKEN" \
       --dart-define "TSR_PERSONA_LINK_MEMBER_TOKEN=$LINK_MEMBER_TOKEN")
@@ -176,10 +194,18 @@ run_one() {
   fi
   approve_links_until_killed &
   approver=$!
-  ( cd "$APP_DIR" && patrol_run_limited "$TIMEOUT_SECS" "$PATROL" test --device "$DEVICE" --target "$1" "${defines[@]}" ) || status=$?
+  local out
+  out="$(mktemp -t tsr-patrol-run)"
+  ( cd "$APP_DIR" && patrol_run_limited "$TIMEOUT_SECS" "$PATROL" test --device "$DEVICE" --target "$1" "${defines[@]}" 2>&1 | tee "$out" ) || status=$?
   kill "$approver" 2> /dev/null || true
+  # A run in which no test started exits 0 (seen on iOS: the app crashed at launch): that is a failure, not a pass.
+  if [ "$status" -eq 0 ] && grep -q "Total: 0$" "$out"; then
+    echo "patrol-run: no test ran in $1" >&2
+    status=1
+  fi
+  rm -f "$out"
   if [ "$status" -ge 124 ]; then
-    echo "Last test events: adb logcat -d -s flutter:V | grep PATROL_LOG | tail" >&2
+    [ "$PLATFORM" = ios ] || echo "Last test events: adb logcat -d -s flutter:V | grep PATROL_LOG | tail" >&2
   fi
   return "$status"
 }
@@ -194,8 +220,13 @@ for target in $TARGETS; do
   # Per journey, not per run: a journey that writes must not hand its state to the next one.
   ( cd "$ROOT" && $RESET_CMD )
   # Anything the previous journey left holding Patrol's ports 8081 and 8082 makes the next one report "Total: 0".
-  adb shell am force-stop com.thestrongrope 2> /dev/null || true
-  adb shell am force-stop com.thestrongrope.test 2> /dev/null || true
+  if [ "$PLATFORM" = ios ]; then
+    xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" 2> /dev/null || true
+    xcrun simctl terminate "$DEVICE" "$BUNDLE_ID.RunnerUITests.xctrunner" 2> /dev/null || true
+  else
+    adb shell am force-stop com.thestrongrope 2> /dev/null || true
+    adb shell am force-stop com.thestrongrope.test 2> /dev/null || true
+  fi
 
   if [ "$MODE" = personas ]; then
     # Tokens sit above the current maximum, so the enrol-by-token journey is told the registrant's.
