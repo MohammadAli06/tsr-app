@@ -82,11 +82,17 @@ public sealed partial class ProductionStackTests
         });
     }
 
-    /// <summary>The site's server forwards nothing and names no host: every redirect is relative.</summary>
+    /// <summary>
+    /// The site's server forwards nothing. Every redirect is relative but two: a shared join or quiz link goes to the account host,
+    /// as today's website sends it. No other line names a host.
+    /// </summary>
     [Test]
-    public void The_site_server_configuration_forwards_nothing_and_names_no_host()
+    public void The_site_server_configuration_forwards_nothing_and_names_only_the_account_host()
     {
         var config = SiteServerConfig();
+        Assert.That(config, Does.Contain("return 307 https://account.thestrongrope.com/join/$code$is_args$args;"));
+        Assert.That(config, Does.Contain("return 307 https://account.thestrongrope.com/mcq/$code$is_args$args;"));
+        config = Regex.Replace(config, @"(?m)^.*return 307 https://account\.thestrongrope\.com/(join|mcq)/\$code\$is_args\$args;\n", "");
 
         Assert.Multiple(() =>
         {
