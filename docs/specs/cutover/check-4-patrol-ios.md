@@ -32,14 +32,15 @@ The 13 that fail, by cause:
 | The app has no notification permission on the simulator (`UNErrorDomain` 2003 from `zonedSchedule`), though the journey's permission step reports success | `reviewer_class_reminders` | The harness must grant notifications on iOS |
 | The journey stops after opening a link | `guest_article_link`, `reviewer_article_link`, `persona_member_claim_link`, `persona_member_guide_link`, `persona_member_parent_invite` | Not traced. A join link and the article journey's first link do open their screens; `guest_article_link` failed the same way on iOS 26.3 without PR 215 |
 | Cannot scroll to the City field | `persona_super_admin_manage_class` | Not traced |
-| The journey is out of date on both platforms: it expects no "Delete all quiz data", and a super admin holds `quiz:reset:all` since PR 209 | `persona_super_admin_quiz_admin` | Correct the journey |
+| The journey is out of date on both platforms: it expects no "Delete all quiz data", and a super admin holds `quiz:reset:all` since PR 209 | `persona_super_admin_quiz_admin` | Corrected: it now expects the button; passes on Android (6 Dec 2026), not run again on iOS |
 
 `reviewer_send_feedback` failed once with a 401 (the lane's sign-in emulator did not answer in time while the machine was busy) and
 passed when run again.
 
 ## Not done
 
-- Android was not run again on 6 Dec; its last full run is 3 Dec 2026 (reviewer 20 of 20, personas 39 of 39), before PR 209.
+- Android's last full run is 3 Dec 2026 (reviewer 20 of 20, personas 39 of 39), before PR 209. On 6 Dec three journeys ran on Android with
+  the changed runner and passed: `reviewer_class_roster`, `guest_join_link`, `persona_super_admin_quiz_admin`.
 - The second half of the check, every journey against the loaded copy, is not started: the loaded copy holds real data, and
   the journeys write. It needs the owner's decision on which copy and which journeys.
 - No real device.

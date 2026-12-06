@@ -7,10 +7,9 @@ import '../screens/admin_surface_screen.dart';
 
 /// Persona journey: the super admin on the Quiz admin screen (#673).
 ///
-/// The persona is granted `quiz:admin` (and not `quiz:reset`) by
-/// scripts/persona-cohort.sql. Opens the screen from the Manage tab and checks
-/// the controls exist: settings with Refresh, Download, the draw actions, and
-/// no delete-all.
+/// A super admin holds `quiz:admin` and `quiz:reset` by role (tsr-account PR
+/// 1254, PERM-D8). Opens the screen from the Manage tab and checks the controls
+/// exist: settings with Refresh, Download, the draw actions, and delete-all.
 ///
 /// Taps nothing on the screen. Refresh, Download, Generate, Regenerate,
 /// Publish, Reset and every confirmation write state or call Google Sheets, and
@@ -52,8 +51,8 @@ void main() {
 
     expect(
       find.text('Delete all quiz data'),
-      findsNothing,
-      reason: 'this persona holds quiz:admin and not quiz:reset',
+      findsOneWidget,
+      reason: 'a super admin holds quiz:reset by role',
     );
 
     await $(BackButton).tap();
