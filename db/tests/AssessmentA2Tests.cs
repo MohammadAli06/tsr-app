@@ -362,6 +362,21 @@ public sealed class AssessmentA2Tests
     }
 
     [Test]
+    public async Task Standard_MCQs_are_listed_by_code_as_MariaDB_orders_it_a_hyphen_before_a_digit()
+    {
+        await TestDatabase.ExecuteAsync(
+            "insert into assessment.standard_mcqs (id, code, language_id, level_id, topic, subject, lesson, name, sort_order) values "
+            + "(997303, 'DBS-Q12', 1, 3, 'Std topic', 'Std subject', 'L', 'N', 1), (997304, 'DBS-Q-2', 1, 3, 'Std topic', 'Std subject', 'L', 'N', 1); "
+            + "insert into assessment.standard_mcq_questions (id, mcq_code, question, answer, option1) values (997313, 'DBS-Q12', 'q', 'a', 'x'), (997314, 'DBS-Q-2', 'q', 'a', 'x')");
+
+        var reply = await GetAsync(Teacher, "/classes/9971/mcq/standard");
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        var codes = reply.Json!["topics"]![0]!["subjects"]![0]!["quizzes"]!.AsArray().Select(q => (string?)q!["code"]).ToArray();
+        Assert.That(string.Join(",", codes), Is.EqualTo("DBS-1,DBS-Q-2,DBS-Q12"), "utf8mb4_unicode_520_ci puts a hyphen before a digit; the database's default order ignores it");
+    }
+
+    [Test]
     public async Task The_copy_picker_lists_the_classes_of_the_genders_the_caller_may_copy_for_and_refuses_everyone_else()
     {
         foreach (var (caller, why) in NotManagers.Append((Teacher, "the class teacher")))

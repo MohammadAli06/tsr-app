@@ -136,9 +136,45 @@ equal.** The two that differed, 3 request pairs of 32,208:
 
 The tool's own tests: 44 pass.
 
+## Seventh run, 6 Dec 2026: callers chosen for the path
+
+Until now a route with a path parameter was asked with random rows, so a member who is not an administrator mostly got a
+refusal. `--own-paths` also asks each such route with paths made from rows related to the caller (`CALLER_SQL` and `own_paths`
+in `read_parity.py`): their classes (as a student or the teacher), those classes' sessions and quizzes, their children, their
+own token and registrations, and the actions they hold. Two routes got a better source for every caller (an extra student
+for the claim state, one registration of each status for the classes of a registration).
+
+`uv run --with openpyxl python tools/read-parity/read_parity.py --per-role 8 --per-group 2 --only "{" --own-paths --no-query --no-post`:
+the 58 GET routes with a path parameter, 44 members: the 168 requests every member makes, and 3,459 more made from the
+callers' own rows. **No status code differs.** Routes that had never answered 200 now do (a member's quiz, its questions
+and score, their scores in a class, a child's classes, attendance and scores, a held permission, a member's student card), and
+the 200 answers of the class routes rose several times (a class: 13 to 58; its students: 10 to 41; my attendance: 4 to 47). Both sides ran the code of 5 Dec.
+
+| Finding | Where | Outcome |
+|---|---|---|
+| **A standard MCQ missing from a class's list: a real gap.** Five questions hold their MCQ's code with trailing spaces; MariaDB's `=` ignores them, so PHP counts them under the MCQ, and this API's join found no question for one MCQ and left it out | `/classes/{class_id}/mcq/standard`, 1 class | Fixed in the data load: `standard_mcq_questions.mcq_code` loses trailing spaces, as the two other code columns already did (`tools/data-load/sql/70-assessment.sql`; proof `test/prove-synthetic.sh`). **Not yet applied to the dev database** |
+| **The order of codes with a hyphen: a real gap.** `utf8mb4_unicode_520_ci` puts a hyphen before a digit; the database's default order ignores it, so two MCQs of one subject came the other way round | `/classes/{class_id}/mcq/standard`, 5 requests | Fixed: the slice orders by `rtrim(code) collate "geo_ci_ai"` (`db/tests/AssessmentA2Tests.cs`). **Not yet on the dev stack** |
+| Two members of one name | `/classes/{class_id}/manage` (`$.mcqStudents`), `/admin/transfers/classes/{class_id}/students` | Not a gap: PHP sorts by the name alone. Tool rule (`TIES`) |
+| Two answers in the same second | `/mcq/manage/{quiz_id}/scores`, 1 request, not on every run | Not a gap: PHP sorts by the time alone. Tool rule |
+| A question's options | `/mcq/quizzes/{quiz_id}/questions`, 25 requests | Not a gap: both sides shuffle them on every request. Tool rule: the options are compared in any order |
+
+After the tool rules, 57 of 58 routes are equal for every member; the one left is the standard list, whose two fixes are not
+on the dev stack yet. Checks: `dotnet build TsrApp.slnx` clean; `dotnet test db/tests` 1,939 pass; `dotnet test
+domains/assessment/api/tests` 201 pass; `tools/assessment-contract.sh test` on lane 5: 22 files, no failure; the data-load proof
+passes on a throwaway synthetic database; the tool's own tests: 50 pass.
+
+Open, found on the way:
+
+- Neither side removes trailing spaces from an MCQ code when the standard MCQs are updated from the sheet. PHP does not need to;
+  this API would lose the question again if a sheet's code ended with a space.
+- Seven other lists are still sorted by a text column in the database's default order (`MemberLookup`, `StudentLink`, `Geo`,
+  `GeoCountries`, `SearchFacts`, `ClassStudentsPerformance`, and `StudentCard` on purpose). None differed in a replay.
+- Still mostly refusals: the extra-student claim state (no live claim in the copy), the parent candidate, and the three class
+  report downloads without their dates (their answers with dates were compared in the fourth run).
+
 ## Not covered yet
 
-- Four routes that need a live code or a fixed slug (named in the report), and callers chosen for the path: the paths are random rows, so most answers are a refusal, equal on both sides.
+- Four routes that need a live code or a fixed slug (named in the report).
 - Search with a query: PHP's search engine is not part of this setup. The values tried for a query parameter are few (two ranges of dates, two genders, one class, one level) and the same for every member.
 - A PDF is compared by its status and kind of content only, and where PHP fails there is nothing to compare with.
 

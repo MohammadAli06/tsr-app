@@ -4,7 +4,7 @@ Both sides must hold the same data: PHP answers from a copy of the real database
 the dev stack loaded from the same source. THE DATA IS REAL: this tool prints and writes counts, route paths and JSON key paths
 only. No value, name, email or token is printed, logged or written to a file; emails and tokens live in memory for the run.
 
-Usage: uv run python tools/read-parity/read_parity.py [--per-role N] [--per-group N] [--routes FILE] [--only SUBSTRING] [--out DIR]
+Usage: uv run python tools/read-parity/read_parity.py [--per-role N] [--per-group N] [--own-paths] [--routes FILE] [--only SUBSTRING] [--out DIR]
 """
 from __future__ import annotations
 
@@ -157,6 +157,24 @@ PARAM_SQL = {
 PARAM_SQL_FOR = {
     "/teachers/{token}": "select token from teachers " + _PICK.format(key="token"),
     "/mcq/by-code/{code}": "select code from spot_quizzes where code is not null " + _PICK.format(key="id"),
+    # An extra student, nearly as PHP's isExtraStudent: no email of their own.
+    "/admin/extra-students/{token}/claim-link": "select token from users where token > 0 and (email is null or email = '') " + _PICK.format(key="id"),
+    # One registration of each status, so that not every answer is the refusal of a registration already settled.
+    "/registrations/{registration_id}/classes": "select min(id) from class_registrations group by status order by status limit :n",
+}
+# Rows related to the caller (:token is the caller's token): a route whose every parameter group has a source here is also
+# asked with such paths, so that a member who is not an administrator gets answers that are not refusals.
+_OWN_CLASSES = "(select class_id from class_students where token_no = :token union select id from classes where teacher = :token)"
+CALLER_SQL = {
+    ("class_id",): f"select id from classes where id in {_OWN_CLASSES} " + _PICK.format(key="id"),
+    ("class_id", "session_id"): f"select class_id, id from class_sessions where deleted_at is null and class_id in {_OWN_CLASSES} " + _PICK.format(key="id"),
+    ("child_token", "class_id"): "select g.child_token, cs.class_id from user_guardians g join class_students cs on cs.token_no = g.child_token "
+                                 "where g.parent_token = :token " + _PICK.format(key="cs.id"),
+    ("child_token", "parent_token"): "select child_token, parent_token from user_guardians where parent_token = :token or child_token = :token " + _PICK.format(key="id"),
+    ("child_token",): "select t from (select child_token t from user_guardians where parent_token = :token union select :token) x " + _PICK.format(key="t"),
+    ("token",): "select t from (select :token t union select child_token from user_guardians where parent_token = :token) x " + _PICK.format(key="t"),
+    ("quiz_id",): f"select id from spot_quizzes where class_id in {_OWN_CLASSES} " + _PICK.format(key="id"),
+    ("registration_id",): "select id from class_registrations where token = :token " + _PICK.format(key="id"),
 }
 
 
@@ -190,6 +208,13 @@ TIES = {
     # stored its own random order for the questions that had none.
     "/mcq/manage/{quiz_id}/offline": {"$.questions[].options": (lambda row: 0, False)},
     "/reports/quran-leaderboard": {"$.students": (_by("rank"), True)},
+    # PHP's ORDER BY u.name alone (getStudentsFromMCQs, getStudents): two members of one name tie.
+    "/classes/{class_id}/manage": {"$.mcqStudents": (_name_key, False)},
+    "/admin/transfers/classes/{class_id}/students": {"$.students": (_name_key, False)},
+    # PHP's ORDER BY submitted DESC alone (getAllScores): two members who answered in the same second tie.
+    "/mcq/manage/{quiz_id}/scores": {"$.items": (_by("submitted"), False)},
+    # Both sides shuffle a question's options on every request (PHP: shuffle($options) in routes/mcq.php).
+    "/mcq/quizzes/{quiz_id}/questions": {"$.items[].options": (lambda row: 0, False)},
 }
 
 
@@ -296,11 +321,20 @@ def parameter_sets(template: str) -> list[tuple[str, ...]]:
     return groups
 
 
-def concrete_paths(template: str, per_route: int, rows=_copy_rows) -> list[str]:
-    """Up to per_route real paths of a template: the i-th path takes the i-th value of each parameter group."""
+def concrete_paths(template: str, per_route: int, rows=_copy_rows, caller: int | None = None) -> list[str]:
+    """Up to per_route real paths of a template: the i-th path takes the i-th value of each parameter group.
+    With a caller's token: the paths made from rows related to that caller (CALLER_SQL), none when a group has no such source."""
     if "{" not in template:
-        return [template]
-    if template in PARAM_SQL_FOR:
+        return [template] if caller is None else []
+    if caller is not None:
+        names = set(re.findall(r"\{(\w+)\}", template))
+        if not names <= {n for group in PARAM_SQL for n in group}:  # a route filled by PARAM_SQL_FOR alone
+            return []
+        groups = parameter_sets(template)
+        if not all(group in CALLER_SQL for group in groups):
+            return []
+        filled = {group: rows(CALLER_SQL[group].replace(":n", str(int(per_route))).replace(":token", str(int(caller)))) for group in groups}
+    elif template in PARAM_SQL_FOR:
         name = re.findall(r"\{(\w+)\}", template)[0]
         filled = {(name,): rows(PARAM_SQL_FOR[template].replace(":n", str(int(per_route))))}
     else:
@@ -313,6 +347,17 @@ def concrete_paths(template: str, per_route: int, rows=_copy_rows) -> list[str]:
                 path = path.replace("{" + name + "}", urllib.parse.quote(value, safe=""))
         paths.append(path)
     return paths
+
+
+def own_paths(template: str, caller: int, per_route: int, permissions, rows=_copy_rows) -> list[str]:
+    """The paths of a template made from rows related to the caller. A permission is an action the caller holds (resource:action,
+    without the scope, which is what the route takes): the first of the answer to GET /me/permissions (permissions() fetches it)."""
+    if template == "/me/permissions/{permission}":
+        status, body, _ = permissions()
+        held = json.loads(body).get("permissions", []) if status == 200 else []
+        actions = list(dict.fromkeys(str(name).rsplit(":", 1)[0] for name in held))
+        return ["/me/permissions/" + urllib.parse.quote(action, safe="") for action in actions[:per_route]]
+    return concrete_paths(template, per_route, rows, caller)
 
 
 def _new_only(x) -> bool:
@@ -328,7 +373,7 @@ def _canon(x) -> str:
 
 def _ties_aligned(a: list, b: list, key, cut: bool) -> tuple[list, list]:
     """Both lists with each run of rows that tie on PHP's sort key put in one order. A last run cut by a row limit is left out."""
-    if not all(isinstance(x, dict) for x in a + b):
+    if not (all(isinstance(x, dict) for x in a + b) or all(isinstance(x, str) for x in a + b)):
         return a, b
     a2, b2, start = [], [], 0
     while start < len(a):
@@ -578,6 +623,7 @@ def main() -> int:
     ap.add_argument("--per-route", type=int, default=3, help="real paths tried for each route that has a path parameter")
     ap.add_argument("--no-query", action="store_true", help="do not try query parameters")
     ap.add_argument("--no-post", action="store_true", help="do not replay the POST routes that only read")
+    ap.add_argument("--own-paths", action="store_true", help="also ask each route with paths made from rows related to the caller (CALLER_SQL)")
     ap.add_argument("--out", type=pathlib.Path, default=ROOT / "build/read-parity")
     ap.add_argument("--php", default="http://127.0.0.1:18092")
     ap.add_argument("--new", default="http://127.0.0.1:8088")
@@ -611,10 +657,16 @@ def main() -> int:
     outcome: dict[str, Counter] = defaultdict(Counter)
     where: dict[str, Counter] = defaultdict(Counter)
     by_role: dict[str, Counter] = defaultdict(Counter)
+    caller_tokens = {row[0]: int(row[1]) for row in _copy_rows("select email, token from users where token > 0") if len(row) == 2} if args.own_paths else {}
+    own_requests = 0
     for n, (role, email) in enumerate(members, 1):
         tokens = php.token(email), new.token(email)
         for path in paths:
-            for real, body in real_paths[path]:
+            own = []
+            if args.own_paths and "{" in path and not path.startswith("POST "):
+                own = [(p, None) for p in own_paths(path, caller_tokens[email], args.per_route, lambda: php.get("/me/permissions", tokens[0])) if (p, None) not in real_paths[path]]
+                own_requests += len(own)
+            for real, body in real_paths[path] + own:
                 kind, differing = compare(php.get(real, tokens[0], body), new.get(real, tokens[1], body), TIES.get(path), path in FILE_ANY_ORDER, TRIMMED_COLUMNS.get(path),
                                          path in MERGED_TOPIC_COLUMNS)
                 outcome[path][kind] += 1
@@ -628,6 +680,8 @@ def main() -> int:
     empty = [p for p in paths if not real_paths[p]]
     same = [p for p in paths if outcome[p] and all(k.startswith("equal") or k == PHP_FAILS for k in outcome[p])]
     lines.append(f"routes equal for every member: {len(same)} of {len(paths)}")
+    if args.own_paths:
+        lines.append(f"of the requests, made from rows related to the caller (their classes, sessions, quizzes, children, own token and permissions): {own_requests} in all")
     lines.append("")
     lines.append("== Routes with a difference (members per outcome; then the key paths that differ and for how many members)")
     for p in paths:

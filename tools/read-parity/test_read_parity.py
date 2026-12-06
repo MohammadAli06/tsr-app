@@ -30,6 +30,11 @@ class DiffPaths(unittest.TestCase):
     def test_a_reorder_across_different_keys_is_still_a_difference(self):
         self.assertEqual(rp.diff_paths(rows((1, 9), (2, 8)), rows((2, 8), (1, 9)), ties=KEY), ["$.rows[] (order)"])
 
+    def test_a_list_of_texts_under_a_rule_that_ties_them_all_may_come_in_any_order(self):
+        any_order = {"$.items[].options": (lambda row: 0, False)}
+        self.assertEqual(rp.diff_paths({"items": [{"options": ["a", "b", "c"]}]}, {"items": [{"options": ["c", "a", "b"]}]}, ties=any_order), [])
+        self.assertEqual(rp.diff_paths({"items": [{"options": ["a", "b"]}]}, {"items": [{"options": ["a", "x"]}]}, ties=any_order), ["$.items[].options[]"])
+
     def test_a_tied_row_with_another_value_is_still_a_difference(self):
         found = rp.diff_paths({"rows": [{"id": 1, "score": 9, "n": "a"}, {"id": 2, "score": 9, "n": "b"}]},
                               {"rows": [{"id": 2, "score": 9, "n": "b"}, {"id": 1, "score": 9, "n": "X"}]}, ties=KEY)
@@ -182,6 +187,30 @@ class Paths(unittest.TestCase):
         rows = lambda sql: [["1", "2"], ["3", "4"]] if "user_guardians" in sql else [["7"]]
         self.assertEqual(rp.concrete_paths("/members/{child_token}/parents/candidate/{parent_token}", 2, rows=rows),
                          ["/members/1/parents/candidate/2", "/members/3/parents/candidate/4"])
+
+    def test_a_callers_paths_come_from_rows_related_to_the_caller(self):
+        asked = []
+        rows = lambda sql: asked.append(sql) or [["11"], ["12"]]
+        self.assertEqual(rp.concrete_paths("/classes/{class_id}/students", 2, rows=rows, caller=901), ["/classes/11/students", "/classes/12/students"])
+        self.assertIn("901", asked[0])
+        self.assertNotIn(":token", asked[0])
+
+    def test_a_route_with_no_source_related_to_the_caller_has_no_such_path(self):
+        self.assertEqual(rp.concrete_paths("/guides/{level_id}", 2, rows=lambda sql: [["1"]], caller=901), [])
+        self.assertEqual(rp.concrete_paths("/me", 2, rows=None, caller=901), [])
+        self.assertEqual(rp.concrete_paths("/mcq/by-code/{code}", 2, rows=None, caller=901), [])
+
+    def test_a_permission_of_the_caller_is_one_the_caller_holds(self):
+        held = lambda: (200, b'{"permissions": ["a:b:self", "c:d:own", "e:f:all"]}', "application/json")
+        self.assertEqual(rp.own_paths("/me/permissions/{permission}", 901, 2, held, rows=None), ["/me/permissions/a%3Ab", "/me/permissions/c%3Ad"])
+        self.assertEqual(rp.own_paths("/me/permissions/{permission}", 901, 2, lambda: (503, b"", ""), rows=None), [])
+
+    def test_an_action_held_in_two_scopes_is_one_path(self):
+        held = lambda: (200, b'{"permissions": ["a:b:self", "a:b:all", "c:d:own"]}', "application/json")
+        self.assertEqual(rp.own_paths("/me/permissions/{permission}", 901, 2, held, rows=None), ["/me/permissions/a%3Ab", "/me/permissions/c%3Ad"])
+
+    def test_every_source_related_to_the_caller_fills_a_known_group(self):
+        self.assertLessEqual(set(rp.CALLER_SQL), set(rp.PARAM_SQL))
 
     def test_an_unknown_parameter_stops_the_run(self):
         with self.assertRaises(SystemExit):

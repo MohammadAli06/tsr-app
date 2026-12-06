@@ -65,8 +65,8 @@ the logical references are counted (`sql/90-orphans.sql`) and the report is prin
   (note `citext` is stricter than MariaDB's collation on accents and trailing spaces); `22P02`/`22003`/`22007` a value that does not convert or is out of range
   (for example `account_deletion_requests.id` is `integer`, PHP's was `bigint unsigned`). The reject path loads the other rows one by one, so a table with
   rejects loads slower.
-- `trailing_spaces_removed`: the two MCQ code columns (`standard_mcqs.code`, `spot_quizzes.mcq_code`) lost trailing spaces in that many rows. MariaDB
-  ignores them when it compares, PostgreSQL does not, and a copy must still join its standard MCQ (`sql/70-assessment.sql`).
+- `trailing_spaces_removed`: the three MCQ code columns (`standard_mcqs.code`, `spot_quizzes.mcq_code`, `standard_mcq_questions.mcq_code`) lost trailing spaces in that many rows. MariaDB
+  ignores them when it compares, PostgreSQL does not, and a copy and a question must still join their standard MCQ (`sql/70-assessment.sql`).
 - `zero_date_set_null`: `0000-00-00` (or a zero month or day) in a nullable column, loaded as NULL. `invalid_json_set_null`: text that is not valid JSON
   in a nullable JSON column, loaded as NULL (`invalid_json_in_required_column`: the row is rejected). `truncated_to_N`: the two decided cuts.
 - `seed_value_differs_kept_target`, per column (merge tables): the migration's seed row and the source row differ in that column; the seed row stays.

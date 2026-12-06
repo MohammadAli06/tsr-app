@@ -11,7 +11,7 @@ namespace Tsr.Assessment.Api.Features.ManageStandard;
 // Slice: GET /classes/{class_id}/mcq/standard -> the standard MCQs a class may copy, grouped by topic then subject, each with its question count and whether the class already has a quiz made from it. Contract: spec/api.yaml.
 // PHP: routes/mcq_admin.php route_mcq_manage_standard (:608), McqModel getStandardQuizzes (:804). Order: caller (401), the class active (404 "Class not found"), mcqs:manage on the class (403), then the list.
 // Which standard MCQs: those of the class's LEVEL and of its language (a class with no language is language 1; language 0 matches none), having at least one question. Ordered by code, then sort order; the groups appear in the order first met
-// (so NOT alphabetical by topic), the way PHP's arrays fill. The collation of the order is citext (as the other assessment views), equal to MariaDB's for ASCII codes.
+// (so NOT alphabetical by topic), the way PHP's arrays fill. The order is MariaDB's (rtrim, "geo_ci_ai"): a hyphen comes before a digit, which the database's default order ignores (seen on real codes, 6 Dec 2026).
 // Several standard MCQs may share a code: PHP's group by code (no aggregates, no ORDER BY inside) shows one whole row, which is UNDEFINED in SQL; the first by id (the primary-key scan) is taken, all its columns from that one row.
 // Copied from PHP and FLAGGED: no standard MCQ or question is filtered by deleted_at (PHP never sets it, the schema has it); `copied` is true for ANY quiz of the class with that mcq_code, a deactivated copy included, and
 // questionCount is the question count TIMES the number of such quizzes (PHP counts the rows of a join with the copies, min 1). `class.languageId` is the class's language when the list is not empty (1 when unset), else 1 (PHP's `?? 1`).
@@ -70,7 +70,7 @@ internal static class ManageStandardSlice
                 left join assessment.spot_quizzes sq on sq.class_id = c.id and sq.mcq_code = m.code
                 where m.language_id = coalesce(c.language_id, 1)
                 group by m.code
-                order by m.code, (array_agg(m.sort_order order by m.id))[1]
+                order by rtrim(m.code::text) collate "geo_ci_ai" nulls first, (array_agg(m.sort_order order by m.id))[1]
                 limit {MaxRows}
                 """,
             row => new Row(

@@ -67,7 +67,9 @@ VALUES
  (960004, '00000000000000000000000000960004', 960002, 960001, 'waiting', '2026-12-23 13:00:00', 960001, '2026-12-16 13:00:00', '2026-12-17 14:00:00');
 
 -- MCQ codes with a trailing space: MariaDB compares text ignoring trailing spaces, so PHP joins a copy to its standard MCQ either
--- way. The load removes the trailing spaces of the two code columns, so the join also holds in PostgreSQL.
+-- way. The load removes the trailing spaces of the three code columns, so the join also holds in PostgreSQL.
 INSERT INTO standard_mcqs (id, code, language_id, level_id, topic, subject, lesson, name) VALUES (960001, 'S2-TRAIL-1 ', 1, 1, 'S2 topic', 'S2 subject', 'S2 lesson', 'S2 trailing');
 -- (an UPDATE of an existing copy: this user may not fire the table's insert trigger)
 UPDATE spot_quizzes SET mcq_code = 'S2-TRAIL-1  ' ORDER BY id LIMIT 1;
+-- A question whose code ends with spaces: PHP still counts it under its standard MCQ.
+INSERT INTO standard_mcq_questions (id, mcq_code, question, answer, option1) VALUES (960001, 'S2-TRAIL-1   ', 'S2 question', '1', 'S2 option');
