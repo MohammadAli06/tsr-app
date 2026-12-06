@@ -167,8 +167,9 @@ def _class_number(row: dict) -> tuple:
 
 
 def _name_key(row: dict) -> str:
-    """A name as MariaDB's collation compares it, nearly: without case, accents or trailing spaces."""
-    name = unicodedata.normalize("NFD", str(row.get("name") or ""))
+    """A name as MariaDB's collation compares it, nearly: without case, accents or trailing spaces, a no-break space as a space
+    (utf8mb4_unicode_520_ci and this side's "geo_ci_ai" both hold the two equal)."""
+    name = unicodedata.normalize("NFKD", str(row.get("name") or ""))
     return "".join(ch for ch in name if not unicodedata.combining(ch)).casefold().rstrip()
 
 
