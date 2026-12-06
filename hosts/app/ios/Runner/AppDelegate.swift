@@ -4,7 +4,7 @@ import FirebaseCore
 import FirebaseMessaging
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -13,9 +13,6 @@ import FirebaseMessaging
     // Note: We're using FirebaseAppDelegateProxyEnabled = false in Info.plist
     // This gives us more control over the Firebase initialization
     FirebaseApp.configure()
-    
-    // Register plugins
-    GeneratedPluginRegistrant.register(with: self)
     
     // Register for remote notifications
     if #available(iOS 10.0, *) {
@@ -32,6 +29,13 @@ import FirebaseMessaging
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
   
+  // The app uses the UIScene life cycle (Info.plist, UIApplicationSceneManifest): iOS 27 does not launch an app built
+  // with its SDK without it. With scenes the engine is made after launch, so the plugins are registered here and no
+  // longer in didFinishLaunching.
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+  }
+
   // Handle registration for remote notifications
   override func application(_ application: UIApplication,
                            didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
