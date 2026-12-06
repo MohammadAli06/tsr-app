@@ -20,7 +20,7 @@ and runs the file. It holds no secret and publishes no port; `hosts/api/tests/Pr
 | `site` | nginx serving `site-data`, read-only; port 80. It forwards nothing. Its image is the stock one with our configuration file baked in (`hosts/site/nginx.conf`, see "The site server and the old addresses"): an address the site does not publish answers 404 with the site's own `404.html` | always |
 | `app` | the web copy of the member app (`hosts/app/Dockerfile`): Flutter Web as a release build served by nginx, port 80. It forwards nothing; the browser calls the API at the address compiled in (`TSR_APP_API_BASE_URL`). The image takes minutes to build | always |
 
-Three services are reached from outside. Attach the API's host name to `api`, port 8080, the site's host name to `site`, port 80, and the app's host name to `app`, port 80. The server's proxy (Traefik) is the
+Three services are reached from outside. Attach the API's host name to `api`, port 8080, the site's host name to `site`, port 80, and the app's host name to `app`, port 80. The site's host name is attached a second time, to `api`, port 8080, with the path `/api/v1` and Strip Path off (and the same for `www.`, if it is served): released app builds read the Library at `https://thestrongrope.com/api/v1/...`, the API serves those routes at that same path, and the site's server forwards nothing. Not proven: this rule on the real proxy; after the switch, `https://thestrongrope.com/api/v1/taxonomies/categories` must answer JSON, not the site's 404 page. The server's proxy (Traefik) is the
 only proxy: the nginx gateway in `hosts/gateway/` belongs to the dev and test stacks.
 
 ## Settings
@@ -62,7 +62,7 @@ The content is part of the API image: a change of content reaches production onl
 
 ### The site server and the old addresses
 
-The server's configuration is the file `hosts/site/nginx.conf`, copied into the image by `hosts/site/Dockerfile.server`. It serves the pages, answers an unknown address with `404.html`, and forwards nothing. Every redirect is relative (`absolute_redirect off`), and no host name is written in the file. The link file `/.well-known/apple-app-site-association` is served as `application/json`. The files of the old website that the new site still serves (the app link files, `duas/`, `uploads/`, the dark icons) are in `hosts/site/wwwroot/`.
+The server's configuration is the file `hosts/site/nginx.conf`, copied into the image by `hosts/site/Dockerfile.server`. It serves the pages, answers an unknown address with `404.html`, and forwards nothing. Every redirect is relative (`absolute_redirect off`) but the two share-link redirects below, and the account host in those two is the only host name written in the file. The link file `/.well-known/apple-app-site-association` is served as `application/json`. The files of the old website that the new site still serves (the app link files, `duas/`, `uploads/`, the dark icons) are in `hosts/site/wwwroot/`.
 
 | Old address | Answer |
 |---|---|
@@ -75,7 +75,7 @@ The server's configuration is the file `hosts/site/nginx.conf`, copied into the 
 | `/articles/importance-reality-awaiting-intezaar-imam-mahdi` | 301 to `/articles/importance-virtue-awaiting-intezaar-imam-mahdi/` |
 | `/<slug>` that is no file or folder of the site, when `/articles/<slug>/` exists | 301 to `/articles/<slug>/` |
 
-The old `/join/` and `/mcq/` addresses are not redirected: they need the address of another system.
+A shared join or quiz link, `/join/<code>` or `/mcq/<code>`, answers 307 to the same path on `https://account.thestrongrope.com`, with its query string, as today's website does. Once members have moved, the target becomes the web app (a change of those two lines).
 
 ## Not covered here
 

@@ -78,6 +78,35 @@ public sealed class TestGrantsTests
         Assert.That(await CountAsync("platform.outbox"), Is.EqualTo(2));
     }
 
+    [Test]
+    public async Task Granting_quiz_admin_grants_quiz_reset_with_it_by_the_same_operator_for_the_same_reason_and_each_is_revoked_alone()
+    {
+        var granted = await kit.SendAsync(Super, HttpMethod.Post, $"/admin/permissions/members/{Plain}/grants", """{"permission": "quiz:admin:all", "reason": "Runs the quiz"}""");
+        Assert.That(granted.Status, Is.EqualTo(HttpStatusCode.OK), granted.Body);
+        var operatorId = await UserIdAsync(Super);
+
+        Assert.That(await CountAsync("access.user_permissions", $"permission in ('quiz:admin:all', 'quiz:reset:all') and granted_by = {operatorId} and reason = 'Runs the quiz' and revoked_at is null"), Is.EqualTo(2));
+        Assert.That(await CountAsync("platform.outbox", "event_type = 'access.permission_granted'"), Is.EqualTo(2));
+
+        var adminGrant = granted.Json!["granted"]!.AsArray().Single(g => g!["name"]!.GetValue<string>() == "quiz:admin:all")!["id"]!.GetValue<int>();
+        var revoked = await kit.SendAsync(Super, HttpMethod.Post, $"/admin/permissions/grants/{adminGrant}/revoke", """{"reason": "Done"}""");
+        Assert.That(revoked.Status, Is.EqualTo(HttpStatusCode.OK), revoked.Body);
+        Assert.That(await CountAsync("access.user_permissions", "permission = 'quiz:reset:all' and revoked_at is null"), Is.EqualTo(1), "revoking quiz admin leaves quiz reset in place");
+    }
+
+    [Test]
+    public async Task Granting_quiz_admin_to_a_member_who_already_holds_quiz_reset_adds_one_row_only()
+    {
+        await TestDatabase.ExecuteAsync($"insert into access.user_permissions (user_id, permission, reason) select id, 'quiz:reset:all', 'Earlier' from identity.users where token = {Plain}");
+
+        var granted = await kit.SendAsync(Super, HttpMethod.Post, $"/admin/permissions/members/{Plain}/grants", """{"permission": "quiz:admin:all", "reason": "Runs the quiz"}""");
+
+        Assert.That(granted.Status, Is.EqualTo(HttpStatusCode.OK), granted.Body);
+        Assert.That(await CountAsync("access.user_permissions", "permission = 'quiz:reset:all'"), Is.EqualTo(1));
+        Assert.That(await CountAsync("access.user_permissions", "permission = 'quiz:admin:all' and revoked_at is null"), Is.EqualTo(1));
+        Assert.That(await CountAsync("platform.outbox", "event_type = 'access.permission_granted'"), Is.EqualTo(1));
+    }
+
     [TestCase(Plain, "donors:read:all", "A reason", 403, "Only super admins can manage permissions")]
     [TestCase(GentsAdmin, "donors:read:all", "A reason", 403, "Only super admins can manage permissions")]
     [TestCase(Super, "permissions:manage:all", "A reason", 422, "That permission cannot be granted")]

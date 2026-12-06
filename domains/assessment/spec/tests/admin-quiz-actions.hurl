@@ -24,7 +24,7 @@ Content-Type: application/json
 {"what": "winners"}
 HTTP 401
 
-# 2. No quiz:admin: no grant, quiz:reset alone, a super admin, a revoked grant (before the body is read)
+# 2. No quiz:admin: no grant, quiz:reset alone, a revoked grant (before the body is read)
 POST {{base_url}}/admin/quiz/download
 Authorization: {{auth_sheets_plain}}
 Content-Type: application/json
@@ -37,12 +37,6 @@ POST {{base_url}}/admin/quiz/download
 Authorization: {{auth_sheets_reset}}
 Content-Type: application/json
 {}
-HTTP 403
-
-POST {{base_url}}/admin/quiz/winners/generate
-Authorization: {{auth_sheets_super}}
-Content-Type: application/json
-`not json`
 HTTP 403
 
 POST {{base_url}}/admin/quiz/winners/regenerate

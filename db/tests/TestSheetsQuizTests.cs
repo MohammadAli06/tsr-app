@@ -255,6 +255,23 @@ public sealed partial class TestSheetsTests
     }
 
     [Test]
+    public async Task A_Grand_download_reads_only_Form_Responses_1_whatever_total_quizzes_says()
+    {
+        var grand = MegaSettings("Grand");
+        grand["total_quizzes"] = "3";
+        await SeedQuizWorldAsync(grand);
+        sheets.FailReads.Add(Responses + "|Form Responses 2!A2:C");
+
+        var reply = await DownloadAsync();
+
+        Assert.That(reply.Status, Is.EqualTo(HttpStatusCode.OK), reply.Body);
+        Assert.That(sheets.Reads, Is.EqualTo(Of(Responses + "|Form Responses 1!A2:C")));
+        Assert.That(reply.Json!["quiz_day"]!.GetValue<int>(), Is.EqualTo(1));
+        Assert.That((await DocAsync("participants"))!.AsObject().Select(p => p.Key), Is.EqualTo(Of("1")));
+        Assert.That((await DocAsync("timestamps"))!["download_summary"]!["total_quizzes"]!.GetValue<int>(), Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task A_download_that_cannot_read_an_episode_names_it_and_changes_nothing()
     {
         await SeedQuizWorldAsync();
