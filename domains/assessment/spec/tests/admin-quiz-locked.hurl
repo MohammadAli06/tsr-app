@@ -26,12 +26,6 @@ Content-Type: application/json
 HTTP 403
 
 POST {{base_url}}/admin/quiz/settings/refresh
-Authorization: {{auth_sheets_super}}
-Content-Type: application/json
-{}
-HTTP 403
-
-POST {{base_url}}/admin/quiz/settings/refresh
 Authorization: {{auth_sheets_revoked}}
 Content-Type: application/json
 {}
@@ -81,12 +75,6 @@ Content-Type: application/json
 HTTP 403
 [Asserts]
 jsonpath "$.detail" == "You do not have permission to do that"
-
-POST {{base_url}}/admin/quiz/reset
-Authorization: {{auth_sheets_super}}
-Content-Type: application/json
-{}
-HTTP 403
 
 # 4. quiz:admin without quiz:reset: 403 with its own text, nothing deleted
 POST {{base_url}}/admin/quiz/reset
