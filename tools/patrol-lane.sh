@@ -80,8 +80,9 @@ build_source() {
   # fixture also needs the students:link permissions it grants and the claims table it fills.
   local migration
   for migration in $PERSONA_SCHEMA_MIGRATIONS; do maria "$SOURCE_DB" < "$ACCOUNT_DIR/migrations/$migration" > /dev/null; done
+  # --insert-ignore: a row a migration above already added (a permission the synthetic copy now has too) is not an error.
   # shellcheck disable=SC2086
-  maria_dump --no-create-info tsr_synth_s2 $REFERENCE_TABLES | maria "$SOURCE_DB"
+  maria_dump --no-create-info --insert-ignore tsr_synth_s2 $REFERENCE_TABLES | maria "$SOURCE_DB"
 }
 
 # The persona fixture, in the order tsr-account's scripts/patrol-personas.sh applies it on PHP: its teardown first (the cohort reset
