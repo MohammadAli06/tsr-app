@@ -65,6 +65,13 @@
   <Folder Name="/domains/platform/site/">
     <Project Path="domains/platform/site/Tsr.Platform.Site.csproj" />
   </Folder>
+  <Folder Name="/domains/programmes/" />
+  <Folder Name="/domains/programmes/api/">
+    <Project Path="domains/programmes/api/Tsr.Programmes.Api.csproj" />
+  </Folder>
+  <Folder Name="/domains/programmes/api/tests/">
+    <Project Path="domains/programmes/api/tests/Tsr.Programmes.Api.Tests.csproj" />
+  </Folder>
   <Folder Name="/domains/search/" />
   <Folder Name="/domains/search/api/">
     <Project Path="domains/search/api/Tsr.Search.Api.csproj" />

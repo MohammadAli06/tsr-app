@@ -13,7 +13,7 @@ public sealed class AotAnalyzerTests
     private const int BuildTimeoutSeconds = 120;
 
     // Each domain issue adds its own project here when it converts; the host joined with issue 108 (it publishes native).
-    private static readonly string[] AotProjects = ["shared/api/Tsr.Shared.Api.csproj", "domains/access/api/Tsr.Access.Api.csproj", "domains/content/api/Tsr.Content.Api.csproj", "domains/search/api/Tsr.Search.Api.csproj", "domains/identity/api/Tsr.Identity.Api.csproj", "domains/notifications/api/Tsr.Notifications.Api.csproj", "domains/platform/api/Tsr.Platform.Api.csproj", "domains/membership/api/Tsr.Membership.Api.csproj", "domains/assessment/api/Tsr.Assessment.Api.csproj", "domains/classes/api/Tsr.Classes.Api.csproj", "hosts/api/Tsr.Host.Api.csproj"];
+    private static readonly string[] AotProjects = ["shared/api/Tsr.Shared.Api.csproj", "domains/access/api/Tsr.Access.Api.csproj", "domains/content/api/Tsr.Content.Api.csproj", "domains/search/api/Tsr.Search.Api.csproj", "domains/identity/api/Tsr.Identity.Api.csproj", "domains/notifications/api/Tsr.Notifications.Api.csproj", "domains/platform/api/Tsr.Platform.Api.csproj", "domains/programmes/api/Tsr.Programmes.Api.csproj", "domains/membership/api/Tsr.Membership.Api.csproj", "domains/assessment/api/Tsr.Assessment.Api.csproj", "domains/classes/api/Tsr.Classes.Api.csproj", "hosts/api/Tsr.Host.Api.csproj"];
 
     [TestCaseSource(nameof(AotProjects))]
     public void Each_listed_project_has_the_aot_analyzer_on(string project)

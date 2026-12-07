@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../platform/api/Tsr.Platform.Api.csproj" />
+    <Compile Remove="**/*.Tests.cs;tests/**" />
+    <InternalsVisibleTo Include="Tsr.Programmes.Api.Tests" />
+  </ItemGroup>
+</Project>
