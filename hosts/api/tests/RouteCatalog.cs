@@ -38,15 +38,16 @@ internal static class RouteCatalog
         var file = Path.Combine(RepoRoot(), "docs", "specs", "initial-build", "operations.csv");
         return File.ReadAllLines(file)
             .Skip(1)
+            .Concat(File.ReadLines(Path.Combine(RepoRoot(), "domains/programmes/spec/operations.csv")).Skip(1))
             .Where(line => line.Length > 0)
             .Select(line => line.Split(','))
             .Select(f => new CatalogRoute(f[0], f[1], f[2], f[3], f[4]))
             .ToList();
     }
 
-    public static string Shape(string path) => System.Text.RegularExpressions.Regex.Replace(path, @"\{[^}/]+\}", "{}");
+    public static string Shape(string path) => System.Text.RegularExpressions.Regex.Replace(path.TrimEnd('/'), @"\{[^}/]+\}", "{}");
 
-    public static string Concrete(string path) => System.Text.RegularExpressions.Regex.Replace(path, @"\{[^}/]+\}", "x1");
+    public static string Concrete(string path) => System.Text.RegularExpressions.Regex.Replace(path.TrimEnd('/'), @"\{[^}/]+\}", "x1");
 
     public static string RepoRoot()
     {

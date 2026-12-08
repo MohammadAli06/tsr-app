@@ -160,6 +160,14 @@ List<_AdminGroup> _visibleGroups(Capabilities capabilities) {
             color: AppTheme.successGreen,
             route: AppRoutes.adminWhatsappReminders,
           ),
+        if (capabilities.canRecordAttendance)
+          const _AdminTool(
+            title: 'Programme attendance',
+            description: 'Manage rosters, sessions and attendance sheets',
+            icon: Icons.event_available_outlined,
+            color: AppTheme.primaryGreen,
+            route: AppRoutes.programmeAttendance,
+          ),
         if (capabilities.canReviewFeedback)
           const _AdminTool(
             title: 'Feedback',

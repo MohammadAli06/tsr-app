@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../parent/providers/parent_provider.dart';
 import '../../parent/widgets/add_parent_dialog.dart';
 import '../providers/members_provider.dart';
+import '../../programmes/attendance_screen.dart';
 
 /// A student (#557): who they are and the classes they are in that you may see,
 /// each opening that class. The server answers 404 for a person that does not
@@ -47,6 +48,17 @@ class StudentCardScreen extends ConsumerWidget {
                   ? 'Ladies'
                   : '',
             ),
+            if (c.gender != null &&
+                capabilities.can(
+                  'programme-attendance:record',
+                  classGender: c.gender,
+                ))
+              ListTile(
+                leading: const Icon(Icons.event_available),
+                title: const Text('Programme attendance'),
+                onTap: () =>
+                    openAttendanceHistory(context, c.gender!, token, c.name),
+              ),
             if (canAddParent) ...[
               const SizedBox(height: 12),
               OutlinedButton.icon(

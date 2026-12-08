@@ -1,0 +1,12 @@
+method,path,domain,auth,state
+GET,/admin/programmes/{gender},programmes,member,built
+POST,/admin/programmes/{gender},programmes,member,built
+GET,/admin/programmes/{gender}/members,programmes,member,built
+GET,/admin/programmes/{gender}/members/{token}/history,programmes,member,built
+POST,/admin/programmes/{gender}/{programmeId}/rosters,programmes,member,built
+GET,/admin/programmes/{gender}/rosters/{rosterId},programmes,member,built
+PUT,/admin/programmes/{gender}/rosters/{rosterId}/members,programmes,member,built
+POST,/admin/programmes/{gender}/rosters/{rosterId}/sessions,programmes,member,built
+GET,/admin/programmes/{gender}/rosters/{rosterId}/workbook,programmes,member,built
+POST,/admin/programmes/{gender}/rosters/{rosterId}/preview,programmes,member,built
+POST,/admin/programmes/{gender}/rosters/{rosterId}/confirm,programmes,member,built

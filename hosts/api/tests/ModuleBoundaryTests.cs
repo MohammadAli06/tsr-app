@@ -97,6 +97,9 @@ public sealed class ModuleBoundaryTests
             case "content":
                 services.AddContent();
                 break;
+            case "programmes":
+                Tsr.Programmes.Api.ProgrammesModule.AddProgrammes(services);
+                break;
             case "classes":
                 services.AddClasses();
                 break;

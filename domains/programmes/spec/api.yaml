@@ -1,0 +1,90 @@
+openapi: 3.1.0
+info: { title: Programme attendance, version: 1.0.0 }
+security: [{ bearer: [] }]
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+  responses:
+    Problem:
+      description: Request refused (401, 403, 404, 409 or 422)
+      content:
+        application/json:
+          schema: { type: object, properties: { detail: { type: string } } }
+  schemas:
+    Name: {"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":120}},"required":["name"]}
+    Named: {"type":"object","properties":{"id":{"type":"integer"},"name":{"type":"string"}},"required":["id","name"]}
+    Roster: {"type":"object","properties":{"id":{"type":"integer"},"name":{"type":"string"},"programmeId":{"type":"integer"}},"required":["id","name","programmeId"]}
+    Member: {"type":"object","properties":{"token":{"type":"integer"},"name":{"type":"string"},"classNumber":{"type":"string"}},"required":["token","name","classNumber"]}
+    Session: {"type":"object","properties":{"id":{"type":"integer"},"date":{"type":"string","format":"date"},"header":{"type":"string"}},"required":["id","date","header"]}
+    Members: {"type":"object","properties":{"tokens":{"type":"array","items":{"type":"integer"}},"previous":{"type":"array","items":{"type":"integer"}}},"required":["tokens","previous"]}
+    SessionDate: {"type":"object","properties":{"date":{"type":"string","format":"date"}},"required":["date"]}
+    Details: {"type":"object","properties":{"members":{"type":"array","items":{"$ref":"#/components/schemas/Member"}},"sessions":{"type":"array","items":{"$ref":"#/components/schemas/Session"}}},"required":["members","sessions"]}
+    Catalogue: {"type":"object","properties":{"programmes":{"type":"array","items":{"$ref":"#/components/schemas/Named"}},"rosters":{"type":"array","items":{"$ref":"#/components/schemas/Roster"}}},"required":["programmes","rosters"]}
+    Mark: {"type":"integer","enum":[0,1,2],"description":"0 in person, 1 online, 2 absent"}
+    Change: {"type":"object","properties":{"sessionId":{"type":"integer"},"previous":{"anyOf":[{"$ref":"#/components/schemas/Mark"},{"type":"null"}]},"mark":{"$ref":"#/components/schemas/Mark"}},"required":["sessionId","previous","mark"]}
+    Row: {"type":"object","properties":{"row":{"type":"integer"},"memberReference":{"type":["integer","null"]},"error":{"type":["string","null"]},"changes":{"type":"array","items":{"$ref":"#/components/schemas/Change"}}},"required":["row","memberReference","error","changes"]}
+    Preview: {"type":"object","properties":{"id":{"type":"string","format":"uuid"},"rows":{"type":"array","items":{"$ref":"#/components/schemas/Row"}}},"required":["id","rows"]}
+    Confirmation: {"type":"object","properties":{"previewId":{"type":"string","format":"uuid"},"skipped":{"type":"array","items":{"type":"integer"}}},"required":["previewId","skipped"]}
+    Counts: {"type":"object","properties":{"saved":{"type":"integer"},"skipped":{"type":"integer"}},"required":["saved","skipped"]}
+    History: {"type":"object","properties":{"programme":{"type":"string"},"roster":{"type":"string"},"date":{"type":"string","format":"date"},"mark":{"$ref":"#/components/schemas/Mark"}},"required":["programme","roster","date","mark"]}
+paths:
+  /admin/programmes/{gender}:
+    parameters: [{"name":"gender","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}}]
+    get:
+      summary: "List programmes and rosters in the selected gender scope"
+      responses: {"200":{"description":"List programmes and rosters in the selected gender scope","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Catalogue"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+    post:
+      summary: "Create a programme"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Name"}}}}
+      responses: {"200":{"description":"Create a programme","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Named"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  /admin/programmes/{gender}/members:
+    parameters: [{"name":"gender","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}}]
+    get:
+      summary: "Find members by name or token"
+      parameters: [{"name":"q","in":"query","required":true,"schema":{"type":"string","minLength":2,"maxLength":100}}]
+      responses: {"200":{"description":"Find members by name or token","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/Member"}}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  /admin/programmes/{gender}/members/{token}/history:
+    parameters: [{"name":"gender","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}},{"name":"token","in":"path","required":true,"schema":{"type":"integer"}}]
+    get:
+      summary: "Read recorded programme attendance"
+      responses: {"200":{"description":"Read recorded programme attendance","content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/History"}}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  /admin/programmes/{gender}/{programmeId}/rosters:
+    parameters: [{"name":"gender","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}},{"name":"programmeId","in":"path","required":true,"schema":{"type":"integer"}}]
+    post:
+      summary: "Create a reusable roster"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Name"}}}}
+      responses: {"200":{"description":"Create a reusable roster","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Named"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  /admin/programmes/{gender}/rosters/{rosterId}:
+    parameters: [{"name":"gender","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}},{"name":"rosterId","in":"path","required":true,"schema":{"type":"integer"}}]
+    get:
+      summary: "Read roster members and sessions"
+      responses: {"200":{"description":"Read roster members and sessions","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Details"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  /admin/programmes/{gender}/rosters/{rosterId}/members:
+    parameters: [{"name":"gender","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}},{"name":"rosterId","in":"path","required":true,"schema":{"type":"integer"}}]
+    put:
+      summary: "Replace the current roster membership"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Members"}}}}
+      responses: {"204":{"description":"Replace the current roster membership"},"default":{"$ref":"#/components/responses/Problem"}}
+  /admin/programmes/{gender}/rosters/{rosterId}/sessions:
+    parameters: [{"name":"gender","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}},{"name":"rosterId","in":"path","required":true,"schema":{"type":"integer"}}]
+    post:
+      summary: "Schedule a session and snapshot eligible members"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionDate"}}}}
+      responses: {"204":{"description":"Schedule a session and snapshot eligible members"},"default":{"$ref":"#/components/responses/Problem"}}
+  /admin/programmes/{gender}/rosters/{rosterId}/workbook:
+    parameters: [{"name":"gender","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}},{"name":"rosterId","in":"path","required":true,"schema":{"type":"integer"}}]
+    get:
+      summary: "Download attendance as XLSX"
+      responses: {"200":{"description":"Download attendance as XLSX","content":{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":{"schema":{"type":"string","format":"binary"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  /admin/programmes/{gender}/rosters/{rosterId}/preview:
+    parameters: [{"name":"gender","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}},{"name":"rosterId","in":"path","required":true,"schema":{"type":"integer"}}]
+    post:
+      summary: "Preview an XLSX and issue a time-limited confirmation reference"
+      requestBody: {"required":true,"content":{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":{"schema":{"type":"string","format":"binary"}}}}
+      responses: {"200":{"description":"Preview an XLSX and issue a time-limited confirmation reference","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Preview"}}}},"default":{"$ref":"#/components/responses/Problem"}}
+  /admin/programmes/{gender}/rosters/{rosterId}/confirm:
+    parameters: [{"name":"gender","in":"path","required":true,"schema":{"type":"integer","enum":[1,2]}},{"name":"rosterId","in":"path","required":true,"schema":{"type":"integer"}}]
+    post:
+      summary: "Apply reviewed marks after explicit skips"
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Confirmation"}}}}
+      responses: {"200":{"description":"Apply reviewed marks after explicit skips","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Counts"}}}},"default":{"$ref":"#/components/responses/Problem"}}

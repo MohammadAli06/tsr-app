@@ -13,7 +13,7 @@ namespace Tsr.Host.Api.Tests;
 public sealed class MigrationOrderTests
 {
     // search registers no context (it reads through its own feed), so eight schemas migrate, not nine.
-    private static readonly string[] TodaysOrder = ["identity", "access", "platform", "membership", "content", "classes", "assessment", "notifications"];
+    private static readonly string[] TodaysOrder = ["identity", "access", "platform", "membership", "content", "classes", "assessment", "notifications", "programmes"];
 
     [Test]
     public void The_migrate_mode_registers_the_domains_in_todays_order()

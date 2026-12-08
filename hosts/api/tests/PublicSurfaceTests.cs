@@ -29,6 +29,7 @@ public sealed class PublicSurfaceTests
         ["membership"] = ["MembershipModule", "MemberNames", "IClassEnrolments", "MembershipCommands"],
         ["content"] = ["ContentModule"],
         // Tables and placeholder routes only so far: the module class and nothing else.
+        ["programmes"] = ["ProgrammesModule"],
         ["classes"] = ["ClassesModule"],
         // assessment: the module; AssessmentCommands (published commands: moving a member's quiz records).
         ["assessment"] = ["AssessmentModule", "AssessmentCommands"],

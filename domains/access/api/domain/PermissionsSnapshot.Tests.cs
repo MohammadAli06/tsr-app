@@ -72,8 +72,8 @@ public sealed class PermissionsSnapshotTests
     [Test]
     public void There_are_PHPs_18_admin_module_permissions_the_search_report_and_feedback_review()
     {
-        Assert.That(PermissionsSnapshot.AdminModulePermissions, Has.Count.EqualTo(20));
-        Assert.That(PermissionsSnapshot.AdminModulePermissions[^1].Action, Is.EqualTo("feedback:review"));
+        Assert.That(PermissionsSnapshot.AdminModulePermissions, Has.Count.EqualTo(21));
+        Assert.That(PermissionsSnapshot.AdminModulePermissions[^1].Action, Is.EqualTo("programme-attendance:record"));
     }
 
     // --- revision ---

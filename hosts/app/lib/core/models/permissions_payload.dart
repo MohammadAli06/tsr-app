@@ -188,6 +188,7 @@ class PermissionsPayload {
       canCopyMcqs ||
       canReadAuditLog ||
       canReviewFeedback ||
+      canRecordProgrammeAttendance ||
       canReadSearchReport;
 
   bool get canBroadcast => can('notifications:broadcast');
@@ -299,6 +300,9 @@ class PermissionsPayload {
   /// Holds `parents:add-direct` in any scope (staff who may link a parent by token number, #633).
   /// MCQ admins hold only `parents:add`, so they get the invite link but not token entry.
   bool get canAddParentByToken => _heldScopes('parents:add-direct').isNotEmpty;
+
+  bool get canRecordProgrammeAttendance =>
+      _heldScopes('programme-attendance:record').isNotEmpty;
 
   /// Holds `feedback:review` in any scope (reviewers and super admin): may
   /// review member feedback and mark items handled or unhandled (#891).

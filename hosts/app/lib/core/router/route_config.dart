@@ -153,6 +153,7 @@ abstract class AppRoutes {
   static const adminGuides = '/admin/guides';
   static const adminAccessLog = '/admin/access-log';
   static const adminDeletionRequests = '/admin/deletion-requests';
+  static const programmeAttendance = '/admin/programme-attendance';
   static const adminFeedback = '/admin/feedback';
   static const adminSearchReport = '/admin/search-report';
   static const adminStandardMcqs = '/admin/standard-mcqs';
@@ -226,6 +227,7 @@ abstract class AppRoutes {
     adminGuides,
     adminAccessLog,
     adminDeletionRequests,
+    programmeAttendance,
     adminFeedback,
     adminSearchReport,
     adminStandardMcqs,

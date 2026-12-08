@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../providers/members_provider.dart';
+import '../../programmes/attendance_screen.dart';
+import '../../../core/permissions/capabilities.dart';
 
 /// A subscriber (#557): a registered person who is not in a class, when they
 /// registered and the class they asked for. The super admin's to see; anyone
@@ -17,6 +19,7 @@ class SubscriberCardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final card = ref.watch(subscriberCardProvider(token));
+    final capabilities = ref.watch(capabilitiesProvider);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -51,6 +54,8 @@ class SubscriberCardScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           children: [
             Text(c.name, style: Theme.of(context).textTheme.titleLarge),
+            if (c.gender != null && capabilities.can('programme-attendance:record', classGender: c.gender))
+              ListTile(leading: const Icon(Icons.event_available), title: const Text('Programme attendance'), onTap: () => openAttendanceHistory(context, c.gender!, token, c.name)),
             Text(
               c.gender == 1
                   ? 'Gents'

@@ -42,7 +42,7 @@ internal static class AdminDeletionCompleteSlice
     }
 
     private static async Task<IResult> HandleAsync(
-        string request_id, HttpContext context, NpgsqlDataSource source, Permissions permissions, IFirebaseAccounts firebase, IMemberErasure memberErasure,
+        string request_id, HttpContext context, NpgsqlDataSource source, Permissions permissions, IFirebaseAccounts firebase, [Microsoft.AspNetCore.Mvc.FromServices] IEnumerable<IMemberErasure> memberErasure,
         MemberRateLimit rateLimit, TimeProvider clock, CancellationToken ct)
     {
         var caller = context.GetCaller();
@@ -87,7 +87,7 @@ internal static class AdminDeletionCompleteSlice
     }
 
     private static async Task<Result<bool>> CompleteAsync(
-        NpgsqlDataSource source, IFirebaseAccounts firebase, IMemberErasure memberErasure, TimeProvider clock, DeletionRow request, int operatorToken, CancellationToken ct)
+        NpgsqlDataSource source, IFirebaseAccounts firebase, IEnumerable<IMemberErasure> memberErasure, TimeProvider clock, DeletionRow request, int operatorToken, CancellationToken ct)
     {
         var refusal = await RefusalAsync(source, request, ct);
         if (refusal is not null)
@@ -253,7 +253,7 @@ internal static class AdminDeletionCompleteSlice
         (await tx.ListAsync($"""select 1 as "Value" from identity.users where token <> {token} and firebase_uid = any({uids}::citext[]) limit 1""", row => row.Int("Value"), ct)).Count > 0;
 
     private static async Task<string?> EraseAndCompleteAsync(
-        NpgsqlDataSource source, IMemberErasure memberErasure, TimeProvider clock, DeletionRow request, List<Member> members, int operatorToken, CancellationToken ct)
+        NpgsqlDataSource source, IEnumerable<IMemberErasure> memberErasure, TimeProvider clock, DeletionRow request, List<Member> members, int operatorToken, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         await using var tx = await source.BeginAsync(ct);
@@ -282,13 +282,13 @@ internal static class AdminDeletionCompleteSlice
     }
 
     // Before the profile mobile is cleared, not after: outbound_messages has no member key, so a member's rows are found only by matching their recipient values.
-    private static async Task EraseMemberAsync(DbTx tx, IMemberErasure memberErasure, int token, List<Member> members, CancellationToken ct)
+    private static async Task EraseMemberAsync(DbTx tx, IEnumerable<IMemberErasure> memberErasure, int token, List<Member> members, CancellationToken ct)
     {
         var recipients = members.Where(m => !string.IsNullOrEmpty(m.Mobile)).Select(m => m.Mobile!).Distinct().ToList();
         recipients.AddRange(await NotificationsErasure.EraseDevicesAsync(tx, token, ct));
         await NotificationsErasure.EraseEventSettingsAsync(tx, token, ct);
         await PlatformCommands.RedactRecipientsAsync(tx, recipients, ct);
-        await memberErasure.EraseAsync(tx, token, ct);
+        foreach (var domain in memberErasure) await domain.EraseAsync(tx, token, ct);
 
         // The anonymised row: id, token, role, created-on and provider stay (attendance and quiz rows key on the token). The address is unique per member and ends .invalid (RFC 2606).
         var placeholder = $"deleted-{token}@deleted.invalid";

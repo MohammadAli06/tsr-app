@@ -32,6 +32,8 @@ extension ManageCapabilities on Capabilities {
       payload?.canManageDeactivatedClasses ?? false;
   bool get canManageDeletionRequests =>
       payload?.canManageDeletionRequests ?? false;
+  bool get canRecordAttendance => payload?.canRecordProgrammeAttendance ?? false;
+
   bool get canReviewFeedback => payload?.canReviewFeedback ?? false;
   bool get canReadSearchReport => payload?.canReadSearchReport ?? false;
 

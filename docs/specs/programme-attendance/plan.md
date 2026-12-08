@@ -36,7 +36,7 @@ All IDs below are new and proposed for the issue. Confirm the permission scope a
 
 The workbook template and read-only preview are implemented under `domains/programmes/api/domain/`. They accept a caller-supplied roster snapshot. Each row carries its member reference and each date heading carries its session reference. The reader accepts up to 1,000 roster rows, 50 sessions and a 4 MiB XLSX upload. An invalid reference or mark yields a row error with no proposed changes.
 
-Run `dotnet test domains/programmes/api/tests` to check the template, editor round trip and refusal cases. A separate desktop Excel check on 7 December 2026 opened the generated workbook, entered P for one session, cleared an existing online mark for another, saved it, and previewed exactly one change. HTTP access, durable confirmation and the Flutter screens are later steps.
+Run `dotnet test domains/programmes/api/tests` to check the template, editor round trip and refusal cases. A separate desktop Excel check on 7 December 2026 opened the generated workbook, entered P for one session, cleared an existing online mark for another, saved it, and previewed exactly one change. The API now persists rosters, sessions and confirmed marks. The Flutter Manage tab exposes setup, export, import review and confirmation. Recorded marks also appear from student and subscriber cards. See the [implemented capability](../../../domains/programmes/capabilities/programme-attendance.md) for scope and limits.
 
 Each row is a planned acceptance test. Use only synthetic fixtures. Store HTTP cases under the owning domain's `spec/tests/`, transaction and migration checks in `db/tests/`, and Flutter tests beside the relevant app package.
 

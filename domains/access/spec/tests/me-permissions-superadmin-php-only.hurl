@@ -18,6 +18,16 @@ Authorization: Bearer {{superadmin_token}}
 HTTP 200
 [Asserts]
 jsonpath "$.permissions" count == 63
+jsonpath "$.permissions[39]" == "quiz-competition:take:all"
+jsonpath "$.permissions[40]" == "quiz-scores:read:self"
+jsonpath "$.permissions[41]" == "quiz:admin:all"
+jsonpath "$.permissions[42]" == "quiz:reset:all"
+jsonpath "$.permissions[43]" == "quizzes:take:enrolled"
+jsonpath "$.permissions[44]" == "quran-leaderboard:read:all"
+jsonpath "$.permissions[45]" == "registrations:approve:all"
+jsonpath "$.permissions[46]" == "registrations:read:all"
+jsonpath "$.permissions[47]" == "registrations:reject:all"
+jsonpath "$.permissions[48]" == "reports:read:all"
 jsonpath "$.permissions[49]" == "sessions:create:all"
 jsonpath "$.permissions[50]" == "sessions:read:enrolled"
 jsonpath "$.permissions[51]" == "sessions:update:all"

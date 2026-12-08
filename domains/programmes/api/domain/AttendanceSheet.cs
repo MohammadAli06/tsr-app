@@ -11,7 +11,7 @@ using SheetRows = SortedDictionary<int, Dictionary<int, string>>;
 /// <summary>Reads the single worksheet issued by the report writer, including Excel's shared-string representation.</summary>
 internal static class AttendanceSheet
 {
-    private const int MaxUploadBytes = 4 * 1024 * 1024;
+    internal const int MaxUploadBytes = 4 * 1024 * 1024;
     private const int MaxPartBytes = 8 * 1024 * 1024;
     private const int MaxParts = 64;
     private const int MaxColumns = AttendanceWorkbook.MaxSessions + 3;

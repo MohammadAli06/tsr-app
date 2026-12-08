@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Tsr.Access.Api;
 using Tsr.Assessment.Api;
 using Tsr.Classes.Api;
+using Tsr.Programmes.Api;
 using Tsr.Content.Api;
 using Tsr.Identity.Api;
 using Tsr.Membership.Api;
@@ -68,6 +69,7 @@ public static class HostServices
         services.AddAssessment();
         services.AddNotifications();
         services.AddSearch();
+        services.AddProgrammes();
     }
 
     /// <summary>Applies every domain's migrations (the migrate job). Refuses in the native build.</summary>
@@ -98,5 +100,6 @@ public static class HostServices
         services.AddClassesMigrations();
         services.AddAssessmentMigrations();
         services.AddNotificationsMigrations();
+        services.AddProgrammesMigrations();
     }
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/programmes/attendance_screen.dart';
 import 'route_config.dart';
 import 'deep_link_provider.dart';
 import 'guide_link_entry.dart';
@@ -508,6 +509,8 @@ String? _handleRedirect(
             debugPrint('🚫 No deletion-requests permission');
             return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
           }
+        } else if (currentLocation == AppRoutes.programmeAttendance && !capabilities.canRecordAttendance) {
+          return hasAdminDashboard ? AppRoutes.admin : AppRoutes.home;
         } else if (currentLocation == AppRoutes.adminFeedback) {
           if (!hasFeedbackReview) {
             debugPrint('🚫 No feedback:review permission');
@@ -1232,6 +1235,10 @@ List<RouteBase> _buildRoutes(
                   path: 'deletion-requests',
                   name: RouteNames.adminDeletionRequests,
                   builder: (context, state) => const DeletionRequestsScreen(),
+                ),
+                GoRoute(
+                  path: 'programme-attendance',
+                  builder: (context, state) => const AttendanceScreen(),
                 ),
                 GoRoute(
                   path: 'feedback',

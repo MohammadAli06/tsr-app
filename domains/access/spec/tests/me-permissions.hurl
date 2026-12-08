@@ -141,8 +141,8 @@ HTTP 404
 [Asserts]
 header "X-Permissions-Revision" == "{{member_revision}}"
 
-# Super admin, role 1. The number of permissions and the list from index 49 on differ between the two sides (the new API has search-report:read:all, which PHP
-# does not): they are in me-permissions-superadmin-php-only.hurl and me-permissions-superadmin-new-api.hurl. Indexes 0 to 48 are the same on both (41 and 42 are quiz:admin:all and quiz:reset:all, which the role holds since 5 Dec 2026).
+# Super admin, role 1. The number of permissions and the list from index 39 on differ between the two sides (the new API has search-report:read:all, which PHP
+# does not): they are in me-permissions-superadmin-php-only.hurl and me-permissions-superadmin-new-api.hurl. Indexes 0 to 38 are the same on both (41 and 42 are quiz:admin:all and quiz:reset:all, which the role holds since 5 Dec 2026).
 POST {{emulator_url}}/projects/{{project_id}}/accounts
 Authorization: Bearer owner
 Content-Type: application/json
@@ -202,16 +202,6 @@ jsonpath "$.permissions[35]" == "performance:read:self"
 jsonpath "$.permissions[36]" == "permissions:manage:all"
 jsonpath "$.permissions[37]" == "profile:read:self"
 jsonpath "$.permissions[38]" == "profile:update:self"
-jsonpath "$.permissions[39]" == "quiz-competition:take:all"
-jsonpath "$.permissions[40]" == "quiz-scores:read:self"
-jsonpath "$.permissions[41]" == "quiz:admin:all"
-jsonpath "$.permissions[42]" == "quiz:reset:all"
-jsonpath "$.permissions[43]" == "quizzes:take:enrolled"
-jsonpath "$.permissions[44]" == "quran-leaderboard:read:all"
-jsonpath "$.permissions[45]" == "registrations:approve:all"
-jsonpath "$.permissions[46]" == "registrations:read:all"
-jsonpath "$.permissions[47]" == "registrations:reject:all"
-jsonpath "$.permissions[48]" == "reports:read:all"
 jsonpath "$.scopes.gender" == null
 jsonpath "$.scopes.*" count == 6
 jsonpath "$.scopes.assigned" count == 0

@@ -57,6 +57,7 @@ internal static class PermissionsSnapshot
         new("audit-log:read", false),
         new("search-report:read", false),
         new("feedback:review", false),
+        new("programme-attendance:record", false),
     ];
 
     /// <summary>

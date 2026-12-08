@@ -20,6 +20,7 @@ public sealed partial class ConvertedJsonUseTests
         new("search", "SearchJson.", []),
         new("identity", "IdentityJson.", []),
         new("notifications", "NotificationsJson.", []),
+        new("programmes", "ProgrammeJson.", []),
         new("platform", "PlatformJson.", []),
         new("membership", "MembershipJson.", []),
         new("assessment", "AssessmentJson.", []),

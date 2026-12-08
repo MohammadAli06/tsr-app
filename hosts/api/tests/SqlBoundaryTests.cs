@@ -13,7 +13,7 @@ namespace Tsr.Host.Api.Tests;
 public sealed partial class SqlBoundaryTests
 {
     private static readonly string[] Schemas =
-        ["identity", "access", "platform", "membership", "content", "classes", "assessment", "notifications", "search"];
+        ["identity", "access", "platform", "membership", "content", "classes", "assessment", "notifications", "search", "programmes"];
 
     /// <summary>Applied migrations that name another schema's table (foreign keys). A new entry needs a reason; the list never grows.</summary>
     private static readonly string[] Frozen =
